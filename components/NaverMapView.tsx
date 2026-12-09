@@ -135,7 +135,8 @@ export default function NaverMapView({
   /** 블록 표시를 누르면 그 블록 필지를 고른다 */
   onBlockClick: (block: BlockConsent) => void;
   /** 소유자 수 표시를 누르면 그 필지를 고르고 판별 원인을 보여준다 */
-  onOwnerClick: (mark: OwnerMark) => void;
+  /** additive: 보조키를 누르고 눌러 기존 선택에 더하거나 뺀다 */
+  onOwnerClick: (mark: OwnerMark, additive: boolean) => void;
   /** 영역을 그려 고른 필지들 (마법 선택) */
   onLassoSelect: (pnus: string[], additive: boolean) => void;
   /** 영역을 찍는 중인지 — 그동안은 지도를 덮는 다른 카드를 치운다 */
@@ -575,7 +576,10 @@ export default function NaverMapView({
           anchor: new naver.maps.Point(w / 2, OWNER_BADGE_H / 2),
         },
       });
-      naver.maps.Event.addListener(marker, "click", () => ownerClickRef.current(mark));
+      naver.maps.Event.addListener(marker, "click", (e: any) => {
+        const ev = e?.domEvent as MouseEvent | undefined;
+        ownerClickRef.current(mark, Boolean(ev?.shiftKey || ev?.ctrlKey || ev?.metaKey));
+      });
       made.set(mark.pnu, { marker, mark });
     }
     return () => {

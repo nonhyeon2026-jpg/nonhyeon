@@ -94,7 +94,8 @@ export default function MapView({
   /** 블록 표시를 누르면 그 블록 필지를 고른다 */
   onBlockClick: (block: BlockConsent) => void;
   /** 소유자 수 표시를 누르면 그 필지를 고르고 판별 원인을 보여준다 */
-  onOwnerClick: (mark: OwnerMark) => void;
+  /** additive: 보조키를 누르고 눌러 기존 선택에 더하거나 뺀다 */
+  onOwnerClick: (mark: OwnerMark, additive: boolean) => void;
 }) {
   const prepared = useMemo<PreparedParcel[]>(
     () =>
@@ -287,7 +288,12 @@ export default function MapView({
               iconAnchor: [w / 2, OWNER_BADGE_H / 2],
             })}
             title={`논현동 ${m.jibun} · 추정 소유자 ${m.owners}명`}
-            eventHandlers={{ click: () => onOwnerClick(m) }}
+            eventHandlers={{
+              click: (e) => {
+                const ev = e.originalEvent as MouseEvent;
+                onOwnerClick(m, ev.shiftKey || ev.ctrlKey || ev.metaKey);
+              },
+            }}
           />
         );
       })}

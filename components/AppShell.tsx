@@ -288,9 +288,17 @@ export default function AppShell({
 
   /** 소유자 수 표시를 누르면 그 필지를 고른다 — 판별 원인은 필지 카드에 자세히 나온다 */
   const handleOwnerClick = useCallback(
-    (mark: OwnerMark) => {
-      setSelected(new Set([mark.pnu]));
-      ownerPickRef.current = mark.pnu;
+    (mark: OwnerMark, additive = false) => {
+      // 보조키(Ctrl·Shift·⌘)를 누르고 숫자를 누르면 필지 클릭처럼 기존 선택에 더하거나 뺀다
+      setSelected((prev) => {
+        if (!additive) return new Set([mark.pnu]);
+        const next = new Set(prev);
+        if (prev.has(mark.pnu)) next.delete(mark.pnu);
+        else next.add(mark.pnu);
+        return next;
+      });
+      // 표시를 끌 때 풀어 줄 "숫자로 고른 한 필지"는 새로 고른 경우만 기억한다
+      ownerPickRef.current = additive ? null : mark.pnu;
       setFlyTo(null);
       flash(`논현동 ${mark.jibun} · 추정 소유자 ${mark.owners}명 — ${mark.reasons[0]}`);
     },
