@@ -27,4 +27,4 @@ data/possession-cache.json
 iros-out/
 
 # 등기부등본 정리본 최종 (명의인 이름·주소 — 개인정보). npm run import:registry 가 읽는다
-등기부등본_정리본_최종.xlsx
+등기부등본_정리본*.xlsx
