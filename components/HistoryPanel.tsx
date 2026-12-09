@@ -65,11 +65,28 @@ const when = (iso: string) =>
     minute: "2-digit",
   });
 
-type Brief = { submitted: number; total: number; wholeBuilding?: boolean };
+type Brief = { submitted: number; total: number; wholeBuilding?: boolean; units?: string[] };
 const brief = (v: unknown) => {
   const b = v as Brief | null | undefined;
   return b ? `${b.submitted}/${b.total}호${b.wholeBuilding ? " 통건물" : ""}` : "없음";
 };
+
+/**
+ * 명부 전후의 호 목록을 견줘 새로 낸 호와 빠진 호를 가린다.
+ * 기록에 호 목록이 없던 옛 기록은 null 이다 (호수만 보인다).
+ */
+function unitDiff(before: unknown, after: unknown): { added: string[]; removed: string[] } | null {
+  const b = before as Brief | null | undefined;
+  const a = after as Brief | null | undefined;
+  if ((b && !Array.isArray(b.units)) || (a && !Array.isArray(a.units))) return null;
+  const key = (u: string) => u.replace(/\s/g, "");
+  const was = new Set((b?.units ?? []).map(key));
+  const now = new Set((a?.units ?? []).map(key));
+  return {
+    added: (a?.units ?? []).filter((u) => !was.has(key(u))),
+    removed: (b?.units ?? []).filter((u) => !now.has(key(u))),
+  };
+}
 
 export default function HistoryPanel({
   propsOf,
@@ -187,6 +204,36 @@ export default function HistoryPanel({
                       {brief(e.before)} → {e.action === "delete" ? "없음" : brief(e.after)}
                     </div>
                   )}
+                  {e.kind === "consent" &&
+                    (() => {
+                      const after = e.action === "delete" ? null : e.after;
+                      const d = unitDiff(e.before, after);
+                      const wasWhole = Boolean((e.before as Brief | null)?.wholeBuilding);
+                      const isWhole = Boolean((after as Brief | null)?.wholeBuilding);
+                      if (!d && wasWhole === isWhole) return null;
+                      return (
+                        <div className="mt-1 space-y-0.5 leading-relaxed">
+                          {wasWhole !== isWhole && (
+                            <div className={isWhole ? "text-emerald-300" : "text-red-300"}>
+                              {isWhole ? "+ 통건물 제출" : "− 통건물 제출 취소"}
+                            </div>
+                          )}
+                          {d && d.added.length > 0 && (
+                            <div className="text-emerald-300">
+                              + {d.added.length}호: {d.added.join(", ")}
+                            </div>
+                          )}
+                          {d && d.removed.length > 0 && (
+                            <div className="text-red-300">
+                              − {d.removed.length}호: {d.removed.join(", ")}
+                            </div>
+                          )}
+                          {d && !d.added.length && !d.removed.length && wasWhole === isWhole && (
+                            <div className="text-slate-500">호 변동 없음 (총 호수·묶음 등만 바뀜)</div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   {e.action === "setOwners" && (
                     <div className="mt-1 text-slate-400">
                       {String(e.before ?? "없음")} → {String(e.after ?? "없음")}명
