@@ -1,4 +1,4 @@
-import type { ConsentInfo, ParcelProps } from "./types";
+import type { ConsentInfo, OwnerKind, ParcelProps, RegistryOwners } from "./types";
 import { residentialClass } from "./zoning";
 import type { ResidentialClass } from "./zoning";
 
@@ -77,7 +77,10 @@ export function parcelUnits(props: ParcelProps): number {
  * 토지소유정보로 보아 한 사람이 건물을 통째로 가진 필지인지 (명부의 통건물 제출과 같은 뜻).
  * 명부에 호를 나눠 적었어도(172-5 등) 낸 사람은 그 한 명이다.
  */
-const ownedWhole = (props?: ParcelProps) => props?.building?.owners?.pattern === "whole";
+const ownedWhole = (props?: ParcelProps) =>
+  props?.registry
+    ? props.registry.kind === "villaWhole"
+    : props?.building?.owners?.pattern === "whole";
 
 /**
  * 명부 한 건에서 참여의향서를 낸 사람 수.
@@ -125,12 +128,52 @@ export function parcelOwners(props: ParcelProps, c?: ConsentInfo): number {
 }
 
 /**
- * 추정 소유자 수의 성격. 지도 표시의 색을 가른다.
- * whole: 한 사람이 건물을 다 가짐 · grouped: 일부 호를 한 사람이 여럿 가짐 ·
- * units: 호마다 따로 · single: 일반건축물·땅이라 1명 · shared: 한 땅에 여러 동, 동마다 주인 ·
- * check: 공동건축주 의심 · none: 따로 세지 않음
+ * 지도 소유자 표시의 색. 소유 구분(OwnerKind) 여섯 가지에
+ * land: 건물 없는 땅 · none: 따로 세지 않음(다른 지번에서 셈·국공유지)을 더한다.
  */
-export type OwnerTone = "whole" | "grouped" | "units" | "single" | "shared" | "check" | "none";
+export type OwnerTone = OwnerKind | "land" | "none";
+
+/** 소유 구분 이름. 범례와 판별 원인 첫머리에 같이 쓴다 */
+export const OWNER_TONE_LABEL: Record<OwnerTone, string> = {
+  geunsaeng: "근생",
+  house: "단독/다가구",
+  villa: "다세대",
+  villaWhole: "다세대 통건물",
+  villaSplit: "다세대 분할소유",
+  unsure: "미확실",
+  land: "빈 땅",
+  none: "다른 지번에서 셈",
+};
+
+/** 일반건축물을 주택(단독/다가구)과 그 밖(근생)으로 가른다 */
+const generalKind = (props: ParcelProps): OwnerKind =>
+  /주택/.test(`${props.building?.housingType ?? ""} ${props.building?.usage ?? ""}`) ? "house" : "geunsaeng";
+
+/** 등기부등본 요약 → 판별 원인 */
+function registryBasis(r: RegistryOwners, props: ParcelProps): OwnerBasis {
+  const unit = r.collective ? "호" : "건";
+  const b = props.building;
+  const what = r.collective
+    ? `집합건물 ${r.units}호`
+    : `일반건축물(${b?.housingType ?? b?.usage ?? "용도 미상"})${r.units > 1 ? ` 등기 ${r.units}건` : ""}`;
+  const reasons = [`${what} → ${r.owners}명`];
+  const parts = [
+    r.registered && `등기 열람 ${r.registered}${unit}`,
+    r.submitted && `의향서 명부 ${r.submitted}${unit}`,
+    r.unissued && `미열람 ${r.unissued}${unit}(${unit}마다 1명)`,
+    r.missing && `확인 못 함 ${r.missing}${unit}(${unit}마다 1명)`,
+  ].filter(Boolean);
+  if (parts.length) reasons.push(parts.join(" · "));
+  if (r.whole) reasons.push("의향서 통건물 제출(-) — 한 사람이 전 호를 가졌습니다");
+  else if (r.kind === "villaWhole") reasons.push(`등기상 ${r.units}호의 명의인이 모두 같습니다`);
+  if (r.groups.length) {
+    reasons.push(`한 사람이 여러 ${unit}를 가짐: ${r.groups.map((n) => `${n}${unit}`).join(", ")} — 각 1명`);
+  }
+  if (r.coOwned) reasons.push(`여럿이 공유한 등기 ${r.coOwned}건은 각 1명으로 셉니다`);
+  reasons.push(...(r.notes ?? []));
+  reasons.push(`등기부등본${r.asOf ? ` ${r.asOf} 출력` : ""} 기준 · 의향서 낸 호는 명부 성명으로 가렸습니다`);
+  return { owners: r.owners, tone: r.kind, reasons };
+}
 
 export type OwnerBasis = {
   owners: number;
@@ -185,12 +228,18 @@ export function ownerBasisOf(
 export function ownerBasis(props: ParcelProps, c?: ConsentInfo): OwnerBasis {
   const b = props.building;
   if (c?.wholeBuilding) {
-    return { owners: 1, tone: "whole", reasons: ["명부에 통건물 제출(-)로 올라온 필지 — 1명"] };
+    return {
+      owners: 1,
+      tone: b?.collective || props.registry?.collective ? "villaWhole" : generalKind(props),
+      reasons: ["명부에 통건물 제출(-)로 올라온 필지 — 1명"],
+    };
   }
 
   let base: OwnerBasis;
   const o = b?.owners;
-  if (o?.sameAs) {
+  if (props.registry) {
+    base = registryBasis(props.registry, props);
+  } else if (o?.sameAs) {
     base = {
       owners: 0,
       tone: "none",
@@ -201,7 +250,7 @@ export function ownerBasis(props: ParcelProps, c?: ConsentInfo): OwnerBasis {
     if (o.pattern === "whole") {
       base = {
         owners: 1,
-        tone: "whole",
+        tone: "villaWhole",
         reasons: [
           `통건물 — ${o.units}호를 한 사람이 가진 것으로 봅니다`,
           `전 호의 소유권 변동이 같은 날 같은 원인입니다. 지은 채 안 팔았거나 건물째 샀습니다${asOf}`,
@@ -210,7 +259,7 @@ export function ownerBasis(props: ParcelProps, c?: ConsentInfo): OwnerBasis {
     } else if (o.pattern === "partial") {
       base = {
         owners: o.owners,
-        tone: "grouped",
+        tone: "villaSplit",
         reasons: [
           `${o.units}호 → ${o.owners}명`,
           `${o.grouped}호는 같은 날 보존등기한 채 남았거나 같은 날 주소·이름을 고친 기록이 같아 한 사람씩 묶었습니다${asOf}`,
@@ -219,7 +268,7 @@ export function ownerBasis(props: ParcelProps, c?: ConsentInfo): OwnerBasis {
     } else {
       base = {
         owners: o.owners,
-        tone: "units",
+        tone: "villa",
         reasons: [
           `${o.units}호 → ${o.owners}명`,
           `호마다 소유권 변동 날짜가 달라 호마다 1명으로 셉니다${asOf}`,
@@ -232,7 +281,7 @@ export function ownerBasis(props: ParcelProps, c?: ConsentInfo): OwnerBasis {
       );
     }
     if (o.check) {
-      base.tone = "check";
+      base.tone = "unsure";
       base.reasons.push(
         "같은 날 기록인데 거주지 구분이 갈립니다 — 공동건축주가 나눠 가졌을 수 있어 정부24 건축물대장 열람으로 확인이 필요합니다",
       );
@@ -240,7 +289,7 @@ export function ownerBasis(props: ParcelProps, c?: ConsentInfo): OwnerBasis {
   } else if (b?.collective) {
     base = {
       owners: b.collective,
-      tone: "units",
+      tone: "villa",
       reasons: [
         `집합건축물 ${b.collective}호 → 호마다 1명`,
         "토지소유정보에 호별 기록이 없어(대지권 미등기 등) 건축물대장 호수를 그대로 씁니다",
@@ -274,7 +323,7 @@ export function ownerBasis(props: ParcelProps, c?: ConsentInfo): OwnerBasis {
     if (owners > 1) {
       base = {
         owners,
-        tone: "shared",
+        tone: generalKind(props),
         reasons: [
           `${what} — 동마다 1명, ${owners}명`,
           `땅을 ${sharers}명이 지분으로 나눠 가졌고 주건축물이 ${dongs}개 동이라, 동마다 주인이 따로인 것으로 봅니다${asOf}`,
@@ -284,7 +333,7 @@ export function ownerBasis(props: ParcelProps, c?: ConsentInfo): OwnerBasis {
       const many = b ? Math.max(b.households ?? 0, b.families ?? 0, b.hoCnt ?? 0) : 0;
       base = {
         owners: 1,
-        tone: "single",
+        tone: b ? generalKind(props) : "land",
         reasons: [
           `${what} — 1명`,
           !land
@@ -306,13 +355,16 @@ export function ownerBasis(props: ParcelProps, c?: ConsentInfo): OwnerBasis {
      * 집합건축물만 따진다 — 일반건축물은 collective 가 0 이라 "0호" 로 읽으면 소유자가 낸 사람
      * 수까지 깎인다 (153-1: 11 → 2명, 제출 0 필지는 0명).
      */
-    const units = o ? (o.sameAs ? null : o.units) : b?.collective ? b.collective : null;
+    // 등기부등본 요약은 명부 성명까지 맞춰 센 값이라 다시 깎지 않는다
+    const units = props.registry
+      ? null
+      : o ? (o.sameAs ? null : o.units) : b?.collective ? b.collective : null;
     const cap = units === null ? Infinity : people + Math.max(0, units - c.submitted);
     if (cap < base.owners) {
       const left = cap - people;
       return {
         owners: cap,
-        tone: "grouped",
+        tone: "villaSplit",
         reasons: [
           `명부 제출 ${people}명이 ${c.submitted}호를 냈습니다 — ${
             left ? `안 낸 ${left}호를 더해 많아야 ${cap}명` : `전 호가 이 ${cap}명의 것`
@@ -328,7 +380,7 @@ export function ownerBasis(props: ParcelProps, c?: ConsentInfo): OwnerBasis {
     if (people > base.owners) {
       return {
         owners: people,
-        tone: base.tone === "none" ? "units" : base.tone,
+        tone: base.tone === "none" || base.tone === "land" ? "villa" : base.tone,
         reasons: [
           `명부 제출 ${people}명 — 추정(${base.owners}명)보다 많아 제출 인원을 따릅니다`,
           ...base.reasons,

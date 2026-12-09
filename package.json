@@ -21,6 +21,7 @@
     "merge:consent": "node scripts/merge-consent.mjs",
     "import:zoning": "node scripts/import-zoning.mjs",
     "import:possession": "node scripts/import-possession.mjs",
+    "import:registry": "node scripts/import-registry.mjs",
     "check:road-trades": "node --env-file=.env.local scripts/check-road-trades.mjs"
   },
   "dependencies": {

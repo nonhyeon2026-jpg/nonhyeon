@@ -57,6 +57,41 @@ export type PossessionOwners = {
   asOf: string | null;
 };
 
+/**
+ * 소유 구분. 지도 소유자 표시의 색을 가른다.
+ * geunsaeng: 근생(주택 아닌 일반건축물) · house: 단독/다가구 · villa: 다세대(호마다 따로) ·
+ * villaWhole: 다세대 통건물 · villaSplit: 다세대 분할소유(한 사람이 여러 호) · unsure: 미확실
+ */
+export type OwnerKind = "geunsaeng" | "house" | "villa" | "villaWhole" | "villaSplit" | "unsure";
+
+/** 지번 하나의 등기부등본 소유 요약. 이름은 남기지 않는다 */
+export type RegistryOwners = {
+  kind: OwnerKind;
+  /** 소유자 수. 공유 등기는 1명, 한 사람이 가진 여러 등기도 1명 */
+  owners: number;
+  /** 등기 단위 수 (집합건물이면 호 수, 일반건축물이면 건물 등기 수) */
+  units: number;
+  /** 그중 등기를 떼어 명의인을 확인한 수 */
+  registered: number;
+  /** 의향서를 내서 등기 대신 명부 성명으로 가린 수 */
+  submitted: number;
+  /** 미제출인데 떼지 않은 수 (대단지 아파트 등) — 호마다 1명 */
+  unissued: number;
+  /** 고유번호·호를 못 찾아 확인하지 못한 수 — 호마다 1명 */
+  missing: number;
+  /** 여럿이 공유한 등기 수 */
+  coOwned: number;
+  /** 한 사람이 2개 이상 가진 경우의 보유 수 (큰 순) */
+  groups: number[];
+  /** 집합건물 등기가 있는지 */
+  collective: boolean;
+  /** 의향서 통건물 제출("-") */
+  whole?: boolean;
+  notes?: string[];
+  /** 등기 출력일 (YYYY-MM-DD) */
+  asOf: string | null;
+};
+
 export type ParcelProps = {
   pnu: string;
   jibun: string;
@@ -81,6 +116,11 @@ export type ParcelProps = {
    */
   /** public: 땅 전체가 국유지·시도유지·군유지 (scripts/import-possession.mjs) */
   land?: { owners: number; corporate: number; asOf: string | null; public?: boolean };
+  /**
+   * 등기부등본으로 센 소유자와 소유 구분 (scripts/import-registry.mjs).
+   * 있으면 토지소유정보·건축물대장 추정보다 먼저 쓴다
+   */
+  registry?: RegistryOwners;
   /** 둘 이상의 용도지역에 걸친 필지의 면적 비율 (넓은 순, share 는 0~1) */
   zoningMix?: { name: string; share: number }[];
   /** [lat, lng] */

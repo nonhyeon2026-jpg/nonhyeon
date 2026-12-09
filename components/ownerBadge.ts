@@ -1,3 +1,4 @@
+import { OWNER_TONE_LABEL } from "@/lib/consent";
 import type { OwnerBasis, OwnerTone } from "@/lib/consent";
 
 /** 지도에 띄우는 필지별 추정 소유자 한 건 */
@@ -15,30 +16,29 @@ export const OWNER_BADGE_H = 18;
 export const ownerBadgeWidth = (owners: number) => 12 + 6.5 * String(owners).length;
 
 /**
- * 성격별 바탕색. 블록 동의율(연두~초록)과 겹치지 않는 색으로 고른다.
- * 통건물은 파랑, 일부 묶음은 보라, 확인 필요는 주황, 한 땅의 여러 동은 청록으로 눈에 띄게 하고
- * 호마다 따로·일반건축물처럼 흔한 것은 무채색으로 가라앉힌다.
+ * 소유 구분별 바탕색. 근생 빨강 · 단독/다가구 노랑 · 다세대 하늘 · 다세대 통건물 남색 ·
+ * 다세대 분할소유 보라 · 미확실 주황. 빈 땅과 다른 지번에서 센 필지는 무채색으로 가라앉힌다.
+ * 노랑·하늘은 밝아서 숫자를 어두운 글자로 쓴다.
  */
 const TONE_BG: Record<OwnerTone, string> = {
-  whole: "#2563eb",
-  grouped: "#7c3aed",
-  check: "#d97706",
-  shared: "#0d9488",
-  units: "#334155",
-  single: "#475569",
+  geunsaeng: "#dc2626",
+  house: "#facc15",
+  villa: "#38bdf8",
+  villaWhole: "#1e3a8a",
+  villaSplit: "#7c3aed",
+  unsure: "#f97316",
+  land: "#64748b",
   none: "#1e293b",
 };
+const DARK_TEXT = new Set<OwnerTone>(["house", "villa"]);
+
+/** 바탕색 위 글자색 */
+export const ownerToneText = (tone: OwnerTone) => (DARK_TEXT.has(tone) ? "#0f172a" : "#fff");
 
 /** 범례에서도 같은 색을 쓴다 */
-export const OWNER_TONE_LEGEND: { tone: OwnerTone; label: string; color: string }[] = [
-  { tone: "whole", label: "통건물", color: TONE_BG.whole },
-  { tone: "grouped", label: "일부 묶음", color: TONE_BG.grouped },
-  { tone: "check", label: "확인 필요", color: TONE_BG.check },
-  { tone: "shared", label: "여러 동", color: TONE_BG.shared },
-  { tone: "units", label: "집합건물", color: TONE_BG.units },
-  { tone: "single", label: "단독·다가구·근생", color: TONE_BG.single },
-  { tone: "none", label: "다른 지번에서 셈", color: TONE_BG.none },
-];
+export const OWNER_TONE_LEGEND: { tone: OwnerTone; label: string; color: string }[] = (
+  ["geunsaeng", "house", "villa", "villaWhole", "villaSplit", "unsure", "land", "none"] as OwnerTone[]
+).map((tone) => ({ tone, label: OWNER_TONE_LABEL[tone], color: TONE_BG[tone] }));
 
 /**
  * 필지의 추정 소유자 수를 띄우는 작은 알약.
@@ -51,7 +51,7 @@ export function ownerBadgeHtml(owners: number, tone: OwnerTone): string {
     `border-radius:${OWNER_BADGE_H / 2}px;background:${TONE_BG[tone]};` +
     `border:1.5px solid rgba(255,255,255,.85);` +
     `box-shadow:0 1px 3px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;` +
-    `cursor:pointer;color:#fff;font:700 10.5px/1 Pretendard,system-ui,sans-serif;` +
+    `cursor:pointer;color:${ownerToneText(tone)};font:700 10.5px/1 Pretendard,system-ui,sans-serif;` +
     `letter-spacing:-.02em;white-space:nowrap;user-select:none">${owners}</div>`
   );
 }

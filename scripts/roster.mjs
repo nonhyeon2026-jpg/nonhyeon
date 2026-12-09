@@ -45,11 +45,12 @@ const text = (xml) =>
   decode([...xml.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((m) => m[1]).join(""));
 
 /** 시트를 [{row, cells: {A,B,C}}, …] 형태의 행 배열로 만든다. 빈 셀은 키가 없다. */
-function readSheet(files) {
+function readSheet(files, sheetPath = "xl/worksheets/sheet1.xml") {
   const shared = [...(files["xl/sharedStrings.xml"] ?? "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map(
     (m) => text(m[1]),
   );
-  const sheet = files["xl/worksheets/sheet1.xml"];
+  const sheet = files[sheetPath];
+  if (!sheet) throw new Error(`시트 파일이 없습니다: ${sheetPath}`);
   const rows = [];
   for (const rm of sheet.matchAll(/<row[^>]*\br="(\d+)"[^>]*>([\s\S]*?)<\/row>/g)) {
     const cells = {};
@@ -69,6 +70,33 @@ function readSheet(files) {
     rows.push({ row: +rm[1], cells });
   }
   return rows;
+}
+
+/**
+ * 시트 이름으로 읽는다. 머리글(첫 줄) 이름을 열쇠로 한 객체 배열을 돌려준다.
+ * 같은 이름의 머리글이 두 번 나오면 앞의 것만 쓴다.
+ */
+export function readNamedSheet(path, name) {
+  const files = unzip(path);
+  const book = files["xl/workbook.xml"] ?? "";
+  const rels = files["xl/_rels/workbook.xml.rels"] ?? "";
+  const sheet = [...book.matchAll(/<sheet\b([^>]*)\/>/g)]
+    .map((m) => ({
+      name: decode((m[1].match(/\bname="([^"]*)"/) ?? [])[1] ?? ""),
+      rid: (m[1].match(/\br:id="([^"]*)"/) ?? [])[1],
+    }))
+    .find((s) => s.name === name);
+  if (!sheet) throw new Error(`${path}: "${name}" 시트가 없습니다`);
+  const rel = [...rels.matchAll(/<Relationship\b([^>]*)\/>/g)]
+    .map((m) => m[1])
+    .find((a) => a.includes(`Id="${sheet.rid}"`));
+  const target = (rel?.match(/Target="([^"]*)"/) ?? [])[1];
+  if (!target) throw new Error(`${path}: "${name}" 시트 위치를 찾지 못했습니다`);
+  const rows = readSheet(files, target.startsWith("/") ? target.slice(1) : `xl/${target}`);
+  const [head, ...body] = rows;
+  const cols = [];
+  for (const [col, v] of Object.entries(head?.cells ?? {})) if (!cols.some((c) => c.v === v)) cols.push({ col, v });
+  return body.map(({ cells }) => Object.fromEntries(cols.map(({ col, v }) => [v, cells[col] ?? ""])));
 }
 
 const nextCol = (col) => String.fromCharCode(col.charCodeAt(0) + 1);
@@ -133,6 +161,7 @@ export function findUnit(have, u) {
  *   units  — 나눈 호 목록 (중복 제거 전, 명부 순서)
  *   people — 한 사람이 낸 호 목록의 배열. 성명이 없는 옛 명부는 한 줄을 한 사람으로 본다.
  *            같은 지번에 같은 이름(공백 무시)이 두 줄 이상이면 한 사람이다.
+ *   names  — people 과 같은 순서의 성명(공백 뺀 것, 없으면 ""). 등기 명의인과 맞춰 보는 데만 쓴다
  */
 export function readRoster(path) {
   const rows = readSheet(unzip(path));
@@ -152,7 +181,7 @@ export function readRoster(path) {
     if (!current || cell === undefined) continue;
     const parsed = parseAddress(current);
     const key = parsed?.jibun ?? `?${current}`;
-    if (!out.has(key)) out.set(key, { label: current, labels: [current], whole: false, units: [], byName: new Map(), people: [] });
+    if (!out.has(key)) out.set(key, { label: current, labels: [current], whole: false, units: [], byName: new Map(), people: [], names: [] });
     const e = out.get(key);
     // 같은 지번이 명부에 두 줄로 나뉘어 나오는 경우(205-2 꿈에그린1차 101동·102동) 합친다
     if (!e.labels.includes(current)) e.labels.push(current);
@@ -168,6 +197,7 @@ export function readRoster(path) {
     else {
       const list = [...units];
       e.people.push(list);
+      e.names.push(name);
       if (name) e.byName.set(name, list);
     }
   }

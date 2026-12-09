@@ -25,3 +25,6 @@ data/possession-cache.json
 # 인터넷등기소 워커 — 로그인 세션용 크롬 프로필과 열람 결과(개인정보)
 .iros-chrome/
 iros-out/
+
+# 등기부등본 정리본 최종 (명의인 이름·주소 — 개인정보). npm run import:registry 가 읽는다
+등기부등본_정리본_최종.xlsx
