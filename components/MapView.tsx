@@ -5,7 +5,7 @@ import { MapContainer, Marker, Polygon, TileLayer, Tooltip, useMap } from "react
 import { divIcon } from "leaflet";
 import type { LatLngExpression } from "leaflet";
 import type { BlockConsent } from "@/lib/blocks";
-import { blockBadgeH, blockBadgeHtml, BLOCK_BADGE_W, isLowBlock, LOW_BLOCK_FILL_OPACITY, LOW_BLOCK_STROKE } from "./blockBadge";
+import { blockBadgeH, blockBadgeHtml, BLOCK_BADGE_W, isLowBlock, LOW_BLOCK_FILL_OPACITY, LOW_BLOCK_STROKE, LOW_BLOCK_WEIGHT } from "./blockBadge";
 import type { BlockRowKey } from "./blockBadge";
 import { OWNER_BADGE_H, ownerBadgeHtml, ownerBadgeWidth } from "./ownerBadge";
 import type { OwnerMark } from "./ownerBadge";
@@ -17,7 +17,7 @@ import {
   calmZoneStyle,
 } from "@/lib/consent";
 import type { ConsentMap } from "@/lib/consent";
-import { isOutside, OUTSIDE_STROKE } from "./outsideStyle";
+import { isOutside, OUTSIDE_STROKE, BLOCK_OUTSIDE_STROKE } from "./outsideStyle";
 import { shiftLng } from "@/lib/geo";
 import type { ParcelCollection, ParcelProps, Zone } from "@/lib/types";
 
@@ -164,19 +164,19 @@ export default function MapView({
         // 제출이 없는 구역 필지는 용도지역(1·2·3종)별로 색을 나눈다
         const unsubmitted =
           consentRatio !== null && !submitted
-            ? hideConsent ? calmZoneStyle() : unsubmittedStyle(props.zoning)
+            ? hideConsent ? calmZoneStyle() : unsubmittedStyle(props.zoning, !!blocks)
             : null;
 
         const base =
           submitted
             ? {
                 // 제출률 색이 구역 색보다 우선한다
-                color: consentColor(consentRatio!),
+                color: consentColor(consentRatio!, !!blocks),
                 // 명부에 제출 기록이 있는 필지는 테두리를 한 겹 굵게 해 눈에 띄게 한다
                 weight: 2,
                 opacity: consentStrokeOpacity(consentRatio!),
-                fillColor: consentColor(consentRatio!),
-                fillOpacity: consentFillOpacity(consentRatio!),
+                fillColor: consentColor(consentRatio!, !!blocks),
+                fillOpacity: consentFillOpacity(consentRatio!, !!blocks),
               }
           : unsubmitted
           ? {
@@ -197,7 +197,7 @@ export default function MapView({
         // 구역 밖 제출 — 채움은 제출률 색 그대로, 테두리만 보라 점선으로 가른다
         const outside = paint && isOutside(props.pnu, paint, zoneOf);
         const styled = outside
-          ? { ...base, color: OUTSIDE_STROKE, weight: 2, opacity: 0.95, dashArray: "4 4" }
+          ? { ...base, color: blocks ? BLOCK_OUTSIDE_STROKE : OUTSIDE_STROKE, weight: 2, opacity: 0.95, dashArray: "4 4" }
           : base;
 
         return (
@@ -251,7 +251,7 @@ export default function MapView({
           positions={b.outline.map((r) => r.map(([lng, lat]) => [lat, shiftLng(lng)] as LatLngExpression))}
           pathOptions={{
             color: LOW_BLOCK_STROKE,
-            weight: 4,
+            weight: LOW_BLOCK_WEIGHT,
             opacity: 0.95,
             fillColor: LOW_BLOCK_STROKE,
             fillOpacity: LOW_BLOCK_FILL_OPACITY,

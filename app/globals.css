@@ -43,6 +43,84 @@ body {
   @apply !text-slate-300;
 }
 
+.photo-layout {
+  grid-template-columns: clamp(190px, 22vw, 305px) minmax(0, 1fr);
+}
+
+.photo-sheet .leaflet-container {
+  background: #eef1f5;
+}
+
+.photo-sheet .leaflet-tile-pane {
+  filter: saturate(0.42) contrast(0.85) brightness(1.09);
+}
+
+.photo-sheet .leaflet-control-attribution {
+  @apply !bg-white/90 !text-slate-700;
+}
+
+.photo-sheet .leaflet-control-attribution a {
+  @apply !text-slate-700;
+}
+
+.photo-ratio {
+  @apply flex items-center justify-center rounded-full border border-slate-300 bg-white text-[13px] font-extrabold text-slate-950 shadow;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.photo-ratio-high {
+  @apply border-emerald-900 bg-emerald-900 text-white;
+}
+
+@media screen and (max-width: 640px) {
+  .photo-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .photo-sidebar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 40vh;
+  }
+
+  .photo-sidebar header {
+    grid-column: 1 / -1;
+  }
+
+  .photo-sidebar header br {
+    display: none;
+  }
+}
+
+@page photo-map {
+  size: A4 landscape;
+  margin: 6mm;
+}
+
+@media print {
+  .photo-active {
+    page: photo-map;
+    width: 285mm;
+    height: 198mm;
+  }
+
+  .photo-active .app-controls,
+  .photo-actions {
+    display: none;
+  }
+
+  .photo-sheet {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .photo-layout {
+    grid-template-columns: 63mm minmax(0, 1fr);
+  }
+}
+
 /* 스크롤바 */
 .thin-scroll::-webkit-scrollbar {
   width: 8px;

@@ -35,6 +35,7 @@ const loading = (
 );
 
 const MapView = dynamic(() => import("./MapView"), { ssr: false, loading: () => loading });
+const PhotoMap = dynamic(() => import("./PhotoMap"), { ssr: false, loading: () => loading });
 const NaverMapView = dynamic(() => import("./NaverMapView"), {
   ssr: false,
   loading: () => loading,
@@ -79,6 +80,12 @@ export default function AppShell({
    */
   const [adminMode, setAdminMode] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [photoMode, setPhotoMode] = useState(false);
+  const photoButton = useRef<HTMLButtonElement>(null);
+  const closePhoto = useCallback(() => {
+    setPhotoMode(false);
+    requestAnimationFrame(() => photoButton.current?.focus());
+  }, []);
   /** 구역 밖 제출 목록 카드. 지도 점선 테두리는 이것과 상관없이 늘 그린다 */
   const [showOutside, setShowOutside] = useState(false);
   const [activeZoneId, setActiveZoneId] = useState(initialZones[0]?.id ?? "");
@@ -88,8 +95,9 @@ export default function AppShell({
    */
   const [overlay, setOverlay] = useState<"none" | "blocks" | "owners">("none");
   const showBlocks = overlay === "blocks";
+  const needsBlocks = showBlocks || photoMode;
   /** 블록 표시에 띄울 줄. 하나는 늘 남겨 둔다 */
-  const [blockRows, setBlockRows] = useState<BlockRowKey[]>(BLOCK_ROW_KEYS);
+  const [blockRows, setBlockRows] = useState<BlockRowKey[]>(["owner"]);
   const toggleBlockRow = (k: BlockRowKey) =>
     setBlockRows((v) =>
       v.includes(k)
@@ -140,11 +148,15 @@ export default function AppShell({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      if (photoMode) {
+        closePhoto();
+        return;
+      }
       setSelected((prev) => (prev.size ? new Set() : prev));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [photoMode, closePhoto]);
 
   /** pnu → 소속 구역 */
   const zoneOf = useMemo(() => {
@@ -167,15 +179,15 @@ export default function AppShell({
 
   /** 보이는 구역의 블록. 지적도 모양에만 달려 있어 명부가 바뀌어도 다시 묶지 않는다 */
   const blocks = useMemo(() => {
-    if (!showBlocks) return [];
+    if (!needsBlocks) return [];
     const pnus = new Set<string>();
     for (const z of zones) if (visibleZoneIds.has(z.id)) for (const p of z.parcels) pnus.add(p);
     return computeBlocks(parcels.features, pnus);
-  }, [showBlocks, zones, visibleZoneIds, parcels]);
+  }, [needsBlocks, zones, visibleZoneIds, parcels]);
 
   const blockRatios = useMemo<BlockConsent[] | null>(
     () => {
-      if (!showBlocks) return null;
+      if (!needsBlocks) return null;
       // 소유자는 구역 범위로 센다 — 소유자 표시의 숫자와 같은 값이 되도록
       const scopeOf = new Map<string, Set<string>>();
       for (const z of zones) {
@@ -185,7 +197,7 @@ export default function AppShell({
       }
       return blockConsent(blocks, propsOf, consent, scopeOf);
     },
-    [showBlocks, blocks, propsOf, consent, zones, visibleZoneIds],
+    [needsBlocks, blocks, propsOf, consent, zones, visibleZoneIds],
   );
 
   /**
@@ -468,7 +480,8 @@ ${sample}${more}`)) return;
   );
 
   return (
-    <div className="app-viewport flex flex-col overflow-hidden">
+    <div className={photoMode ? "app-viewport photo-active relative overflow-hidden" : "app-viewport relative overflow-hidden"}>
+    <div className={`app-controls flex h-full flex-col ${photoMode ? "invisible" : ""}`}>
       <header className="flex shrink-0 items-center gap-4 border-b border-slate-800 bg-slate-900/80 px-3 py-2 backdrop-blur md:px-5 md:py-3">
         {/* 좁은 화면은 버튼 자리가 모자라 제목을 뺀다 */}
         <div className="hidden min-w-0 md:block">
@@ -481,6 +494,14 @@ ${sample}${more}`)) return;
         </div>
 
         <div className="ml-auto flex items-center gap-2">
+          <button
+            ref={photoButton}
+            type="button"
+            onClick={() => setPhotoMode(true)}
+            className="shrink-0 rounded-lg border border-sky-500/60 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-900"
+          >
+            사진 모드
+          </button>
           {useNaver ? (
             <>
               <button
@@ -623,7 +644,7 @@ ${sample}${more}`)) return;
               zoneOf={zoneOf}
               visibleZoneIds={visibleZoneIds}
               selected={selected}
-              blocks={blockRatios}
+              blocks={showBlocks ? blockRatios : null}
               blockRows={blockRows}
               hideConsent={hideConsent}
               owners={ownerMarks}
@@ -645,7 +666,7 @@ ${sample}${more}`)) return;
               zoneOf={zoneOf}
               visibleZoneIds={visibleZoneIds}
               selected={selected}
-              blocks={blockRatios}
+              blocks={showBlocks ? blockRatios : null}
               blockRows={blockRows}
               hideConsent={hideConsent}
               owners={ownerMarks}
@@ -810,6 +831,17 @@ ${sample}${more}`)) return;
         />
       )}
 
+    </div>
+      {photoMode && blockRatios && (
+        <PhotoMap
+          naverClientId={naverClientId}
+          naverKeyParam={naverKeyParam}
+          blocks={blockRatios}
+          parcels={parcels}
+          error={parcelError ?? dataError}
+          onClose={closePhoto}
+        />
+      )}
     </div>
   );
 }

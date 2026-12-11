@@ -10,10 +10,10 @@ import {
   calmZoneStyle,
 } from "@/lib/consent";
 import type { ConsentMap } from "@/lib/consent";
-import { isOutside, OUTSIDE_STROKE } from "./outsideStyle";
+import { isOutside, OUTSIDE_STROKE, BLOCK_OUTSIDE_STROKE } from "./outsideStyle";
 import type { BlockConsent } from "@/lib/blocks";
 import { ringsIntersect, shiftLng } from "@/lib/geo";
-import { blockBadgeH, blockBadgeHtml, BLOCK_BADGE_W, isLowBlock, LOW_BLOCK_FILL_OPACITY, LOW_BLOCK_STROKE } from "./blockBadge";
+import { blockBadgeH, blockBadgeHtml, BLOCK_BADGE_W, isLowBlock, LOW_BLOCK_FILL_OPACITY, LOW_BLOCK_STROKE, LOW_BLOCK_WEIGHT } from "./blockBadge";
 import type { BlockRowKey } from "./blockBadge";
 import { OWNER_BADGE_H, ownerBadgeHtml, ownerBadgeWidth } from "./ownerBadge";
 import type { OwnerMark } from "./ownerBadge";
@@ -68,7 +68,7 @@ if (typeof window !== "undefined") {
 }
 
 /** maps.js 를 한 번만 로드한다 */
-function loadNaverMaps(clientId: string, keyParam: string): Promise<void> {
+export function loadNaverMaps(clientId: string, keyParam: string): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
   if (window.naver?.maps) return Promise.resolve();
   if (scriptPromise) return scriptPromise;
@@ -144,6 +144,7 @@ export default function NaverMapView({
   /** 위치 확인 실패 등 사용자에게 알릴 문구 */
   onNotice: (message: string) => void;
 }) {
+  const mutedParcels = !!blocks;
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   /** pnu → 폴리곤. 화면에 처음 들어올 때 만들고, 이후 재사용한다 */
@@ -426,10 +427,10 @@ export default function NaverMapView({
 
       if (submitted) {
         // 제출률 색이 구역 색보다 우선한다 — 두 색을 겹치면 어느 쪽도 읽히지 않는다
-        const color = consentColor(ratio!);
+        const color = consentColor(ratio!, mutedParcels);
         style = {
           fillColor: color,
-          fillOpacity: consentFillOpacity(ratio!),
+          fillOpacity: consentFillOpacity(ratio!, mutedParcels),
           strokeColor: color,
           // 명부에 제출 기록이 있는 필지는 테두리를 한 겹 굵게 해 눈에 띄게 한다
           strokeWeight: 2.2,
@@ -439,7 +440,7 @@ export default function NaverMapView({
       } else if (ratio !== null) {
         // 제출이 없는 구역 필지는 용도지역(1·2·3종)별로 색을 나눈다
         // 제출 표시를 숨겼으면 구역 전체를 밝은 녹색 한 가지로 깐다
-        const u = hideConsent ? calmZoneStyle() : unsubmittedStyle(f.properties.zoning);
+        const u = hideConsent ? calmZoneStyle() : unsubmittedStyle(f.properties.zoning, mutedParcels);
         style = {
           fillColor: u.color,
           fillOpacity: u.fillOpacity,
@@ -465,7 +466,7 @@ export default function NaverMapView({
         // 구역 밖 제출 — 채움은 제출률 색 그대로, 테두리만 보라 점선으로 가른다
         style = {
           ...style,
-          strokeColor: OUTSIDE_STROKE,
+          strokeColor: mutedParcels ? BLOCK_OUTSIDE_STROKE : OUTSIDE_STROKE,
           strokeWeight: 2,
           strokeOpacity: 0.95,
           strokeStyle: "shortdash",
@@ -505,6 +506,7 @@ export default function NaverMapView({
     selected,
     consentMap,
     hideConsent,
+    mutedParcels,
     polygonFor,
     boxes,
   ]);
@@ -541,7 +543,7 @@ export default function NaverMapView({
           fillColor: LOW_BLOCK_STROKE,
           fillOpacity: LOW_BLOCK_FILL_OPACITY,
           strokeColor: LOW_BLOCK_STROKE,
-          strokeWeight: 4,
+          strokeWeight: LOW_BLOCK_WEIGHT,
           strokeOpacity: 0.95,
           clickable: false,
           zIndex: 120000,

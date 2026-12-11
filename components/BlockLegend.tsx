@@ -1,7 +1,8 @@
 "use client";
 
-import { BLOCK_BADGE_ROWS, LOW_BLOCK_FILL_OPACITY, LOW_BLOCK_STROKE, LOW_OWNER_RATIO } from "./blockBadge";
+import { BLOCK_BADGE_ROWS, LOW_BLOCK_FILL_OPACITY, LOW_BLOCK_STROKE, LOW_BLOCK_WEIGHT, LOW_OWNER_RATIO } from "./blockBadge";
 import type { BlockRowKey } from "./blockBadge";
+import { BLOCK_OUTSIDE_STROKE } from "./outsideStyle";
 
 /**
  * 블록별 표시를 켰을 때 뜨는 범례 겸 단추. 지도 표시의 줄 색과 같은 색 단추로
@@ -67,16 +68,28 @@ export default function BlockLegend({
       <div className="mt-2 flex flex-wrap gap-1.5">{buttons}</div>
       <div className="mt-2">{hideBox}</div>
       <p className="mt-1.5 text-[10px] leading-snug text-slate-500">
-        상자가 수치만큼 차오릅니다. 꽉 차면 기준 도달 —{" "}
-        {BLOCK_BADGE_ROWS.map((r) => `${r.label} ${r.fullText}`).join(" · ")}
+        상자가 꽉 차면 기준 도달 ·{" "}
+        {BLOCK_BADGE_ROWS.filter((r) => rows.includes(r.key)).map((r) => `${r.label} ${r.fullText}`).join(" · ")}
       </p>
       <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-slate-400">
         <span
-          className="h-2.5 w-4 shrink-0 rounded-sm border-[3px] ring-1 ring-slate-400"
-          style={{ borderColor: LOW_BLOCK_STROKE, background: `rgba(0,0,0,${LOW_BLOCK_FILL_OPACITY})` }}
+          className="h-2.5 w-4 shrink-0 rounded-sm bg-white"
+          style={{
+            border: `${LOW_BLOCK_WEIGHT}px solid ${LOW_BLOCK_STROKE}`,
+            boxShadow: `inset 0 0 0 8px color-mix(in srgb, ${LOW_BLOCK_STROKE} ${LOW_BLOCK_FILL_OPACITY * 100}%, transparent)`,
+          }}
         />
         소유자 동의율 {LOW_OWNER_RATIO}% 미만 블록
       </div>
+      {!hideConsent && (
+        <div className="mt-1 flex items-center gap-1.5 text-[10px] text-slate-400">
+          <span
+            className="h-2.5 w-4 shrink-0 rounded-sm border-2 border-dashed bg-white"
+            style={{ borderColor: BLOCK_OUTSIDE_STROKE }}
+          />
+          구역 밖 제출 필지
+        </div>
+      )}
     </div>
   );
 }

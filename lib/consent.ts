@@ -533,10 +533,11 @@ export function outsideConsent(
  * 그 위는 연두(90°)에서 초록(120°)까지의 좁은 구간을 쓴다.
  * 제출률의 높낮이는 색상보다 채도·명도·불투명도로 드러낸다.
  */
-export function consentColor(ratio: number): string {
+export function consentColor(ratio: number, muted = false): string {
   const r = Math.max(0, Math.min(100, ratio)) / 100;
   // 네이버 지도 폴리곤은 hex 만 확실히 받으므로 hex 로 돌려준다
   if (r <= 0) return hslToHex(0, 0.34, 0.33);
+  if (muted) return hslToHex(135 + 27 * r, 0.23 + 0.23 * r, 0.63 - 0.26 * r);
   return hslToHex(90 + 30 * r, 0.55 + 0.3 * r, 0.36 + 0.14 * r);
 }
 
@@ -545,9 +546,10 @@ export function consentColor(ratio: number): string {
  * 제출이 없는 필지만 거의 투명하게 두어 지도 바닥에 묻히게 하고,
  * 필지 위치는 테두리(consentStrokeOpacity)로만 남긴다.
  */
-export function consentFillOpacity(ratio: number): number {
+export function consentFillOpacity(ratio: number, muted = false): number {
   const r = Math.max(0, Math.min(100, ratio)) / 100;
   if (r <= 0) return 0.14;
+  if (muted) return 0.3 + 0.26 * r;
   return 0.45 + 0.43 * r;
 }
 
@@ -583,7 +585,7 @@ export function residentialColor(cls: ResidentialClass): string {
  * 그래도 제출 필지(0.45~)보다는 옅게 둬 초록이 먼저 눈에 들어오게 한다.
  * 1·2·3종 일반주거가 아니면(상업·준주거 등) 지금까지처럼 0% 색으로 물린다.
  */
-export function unsubmittedStyle(zoning?: string | null): {
+export function unsubmittedStyle(zoning?: string | null, muted = false): {
   color: string;
   fillOpacity: number;
   strokeOpacity: number;
@@ -596,7 +598,9 @@ export function unsubmittedStyle(zoning?: string | null): {
       strokeOpacity: consentStrokeOpacity(0),
     };
   }
-  return { color: residentialColor(cls), fillOpacity: 0.3, strokeOpacity: 0.7 };
+  return muted
+    ? { color: residentialColor(cls), fillOpacity: 0.12, strokeOpacity: 0.42 }
+    : { color: residentialColor(cls), fillOpacity: 0.3, strokeOpacity: 0.7 };
 }
 
 /**
