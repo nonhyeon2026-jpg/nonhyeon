@@ -135,6 +135,13 @@ for (const r of list) {
   if (ph) {
     // 정리본이 호를 확인하지 못한 등기. 발급한 등기 중 목록에 없던 것이 이 자리를 채운다
     if (status === "미제출") e.placeholders += Number(ph[1]);
+    // 통건물이면 호 이름을 몰라도 한 사람 것이라 호수에만 더한다 (138-10: 17호가 아니라 21호).
+    // 확인한 등기가 하나도 없는 지번(170-22)은 등기로 세지 않는다
+    if (status === "통건물" && e.units.length) {
+      for (let n = 0; n < Number(ph[1]); n++) {
+        e.units.push({ kind: r.등기종류, ho: r.동호, status, deed: null, missing: false });
+      }
+    }
     continue;
   }
   const deed = r.고유번호 && deeds.has(r.고유번호) ? r.고유번호 : null;
@@ -306,7 +313,7 @@ console.log(`등기 ${deeds.size}건 · 지번 ${byJibun.size}개 → parcels.js
 for (const [k, s] of stat) console.log(`  ${k.padEnd(10)} ${String(s.parcels).padStart(4)}필지 ${String(s.owners).padStart(5)}명`);
 if (unmatched.length) console.log(`  parcels.json 에 없는 지번 ${unmatched.length}개: ${unmatched.join(", ")}`);
 if (staleFixes.length) console.log(`! 보정표(registry-fixes.json)와 정리본이 어긋남: ${staleFixes.join(", ")}`);
-// 등기 호수와 대장 전유부 호수가 다르면 호를 두 번 셌거나 빠뜨렸을 수 있다
+// 등기 호수와 대장 표제부의 호수(세대+호)가 다르면 호를 두 번 셌거나 빠뜨렸을 수 있다
 const differ = parcels.features
   .map((f) => f.properties)
   .filter((p) => p.registry?.collective && p.building?.collective && p.registry.units !== p.building.collective)

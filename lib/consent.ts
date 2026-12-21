@@ -75,7 +75,7 @@ export function parcelUnits(props: ParcelProps): number {
 
 /**
  * 명부에 새로 넣는 필지의 총 호수 기본값 (scripts/units.mjs 와 같은 순서).
- * 표제부 세대수에는 주택만 들어 있어, 근린생활시설이 섞인 다세대는 등기나 전유부로 세야 맞다.
+ * 대장 세대수에는 주택만 들어 있어, 근린생활시설이 섞인 다세대는 등기 호수를 먼저 본다.
  */
 export function defaultTotalUnits(props: ParcelProps): number {
   const r = props.registry;
