@@ -22,6 +22,8 @@
  *   다세대 분할소유    — 집합건물, 한 사람이 여러 호를 가졌지만 전부는 아니다
  *   미확실             — 고유번호를 못 찾았거나 호를 확인하지 못한 미제출 등기가 남아 있다
  *
+ * 정리본의 호 표기가 어긋나 두 번 세거나 빠진 호는 scripts/registry-fixes.json 으로 바로잡는다.
+ *
  * 이름·생년월일·주소는 parcels.json 에 남기지 않는다 (개인정보). 숫자와 호 묶음 크기만 쓴다.
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -40,6 +42,7 @@ const pnuOf = new Map(parcels.features.map((f) => [f.properties.jibun, f.propert
 const list = readNamedSheet(BOOK, "모두").filter((r) => r.지번 && r.등기종류 && r.등기종류 !== "토지");
 const regRows = readNamedSheet(BOOK, "등기부등본").filter((r) => r.고유번호 && r.등기명의인);
 const roster = readRoster(ROSTER);
+const fixes = JSON.parse(readFileSync(resolve(ROOT, "scripts/registry-fixes.json"), "utf8"));
 
 const clean = (s) => s.replace(/\s/g, "");
 /** 사람 열쇠: 이름 + 등록번호 앞 6자리(생년월일·법인번호 앞자리) */
@@ -83,12 +86,52 @@ const entry = (jibun) => {
 };
 const statusOf = (s) => (/통건물/.test(s) ? "통건물" : /^제출/.test(s) || /일부 제출/.test(s) ? "제출" : "미제출");
 
+/** 보정표에 적었는데 정리본에서 못 찾은 것 — 정리본이 바뀌었으면 보정표도 고쳐야 한다 */
+const staleFixes = [];
+/** 지번 → 명부 표기 줄 대신 제출로 바꿀 등기의 호 */
+const sameTargets = new Map();
+const skipRow = new Set();
+for (const [jibun, fix] of Object.entries(fixes)) {
+  if (jibun.startsWith("_")) continue;
+  const rows = list.filter((r) => r.지번 === jibun);
+  // 고유번호가 있는 줄은 실제 등기라 빼지 않는다
+  const loose = (ho) => {
+    const row = rows.find((r) => r.동호 === ho && !r.고유번호);
+    if (!row) staleFixes.push(`${jibun} ${ho}`);
+    return row;
+  };
+  for (const ho of fix.drop ?? []) {
+    const row = loose(ho);
+    if (row) skipRow.add(row);
+  }
+  for (const [from, to] of Object.entries(fix.same ?? {})) {
+    const row = loose(from);
+    const target = rows.find((r) => r.동호 === to && r.고유번호);
+    if (!target) staleFixes.push(`${jibun} ${to}`);
+    if (!row || !target) continue;
+    skipRow.add(row);
+    if (!sameTargets.has(jibun)) sameTargets.set(jibun, new Set());
+    sameTargets.get(jibun).add(to);
+  }
+  if (fix.add && !rows.some((r) => /^\(호 미확인 \d+개\)$/.test(r.동호))) {
+    staleFixes.push(`${jibun} (호 미확인)`);
+    delete fix.add;
+  }
+}
+
 for (const r of list) {
+  if (skipRow.has(r)) continue;
   if (/중복 행 추정/.test(r.매칭)) continue;
   const e = entry(r.지번);
-  const status = statusOf(r.의향서);
+  const status = sameTargets.get(r.지번)?.has(r.동호) && r.고유번호 ? "제출" : statusOf(r.의향서);
   if (status === "통건물") e.whole = true;
   const ph = r.동호.match(/^\(호 미확인 (\d+)개\)$/);
+  if (ph && fixes[r.지번]?.add) {
+    for (const ho of fixes[r.지번].add) {
+      e.units.push({ kind: r.등기종류, ho, status: "제출", deed: null, missing: false });
+    }
+    continue;
+  }
   if (ph) {
     // 정리본이 호를 확인하지 못한 등기. 발급한 등기 중 목록에 없던 것이 이 자리를 채운다
     if (status === "미제출") e.placeholders += Number(ph[1]);
@@ -262,3 +305,10 @@ writeFileSync(PARCELS_PATH, JSON.stringify(parcels));
 console.log(`등기 ${deeds.size}건 · 지번 ${byJibun.size}개 → parcels.json ${merged}필지에 registry 병합`);
 for (const [k, s] of stat) console.log(`  ${k.padEnd(10)} ${String(s.parcels).padStart(4)}필지 ${String(s.owners).padStart(5)}명`);
 if (unmatched.length) console.log(`  parcels.json 에 없는 지번 ${unmatched.length}개: ${unmatched.join(", ")}`);
+if (staleFixes.length) console.log(`! 보정표(registry-fixes.json)와 정리본이 어긋남: ${staleFixes.join(", ")}`);
+// 등기 호수와 대장 전유부 호수가 다르면 호를 두 번 셌거나 빠뜨렸을 수 있다
+const differ = parcels.features
+  .map((f) => f.properties)
+  .filter((p) => p.registry?.collective && p.building?.collective && p.registry.units !== p.building.collective)
+  .map((p) => `${p.jibun}(등기 ${p.registry.units}·대장 ${p.building.collective})`);
+if (differ.length) console.log(`! 등기와 건축물대장의 호수가 다른 지번 ${differ.length}개: ${differ.join(", ")}`);

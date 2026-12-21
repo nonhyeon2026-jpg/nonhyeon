@@ -24,6 +24,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MongoClient } from "mongodb";
 import { findUnit, namesInManyParcels, readRoster, splitUnits, unitKey } from "./roster.mjs";
+import { totalUnits } from "./units.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CREDENTIALS = resolve(ROOT, "atlas-credentials.env");
@@ -61,17 +62,6 @@ function uri() {
   return file.MONGODB_URI;
 }
 
-/** 건축물대장 표제부(동별)에서 이 필지의 총 호수를 추정한다 (import-consent.mjs 와 같은 규칙) */
-function totalUnitsFromRegister(records) {
-  if (!records?.length) return null;
-  let total = 0;
-  for (const r of records) {
-    const units = Math.max(Number(r.hoCnt) || 0, Number(r.hhldCnt) || 0, Number(r.fmlyCnt) || 0);
-    total += units || 1;
-  }
-  return total;
-}
-
 const args = process.argv.slice(2);
 const write = args.includes("--write");
 const [oldPath, newPath] = args.filter((a) => !a.startsWith("--"));
@@ -85,6 +75,7 @@ const after = readRoster(resolve(ROOT, newPath));
 const parcels = JSON.parse(readFileSync(PARCELS, "utf8"));
 const cache = JSON.parse(readFileSync(CACHE, "utf8"));
 const pnuOf = new Map(parcels.features.map((f) => [f.properties.jibun, f.properties.pnu]));
+const propsOf = new Map(parcels.features.map((f) => [f.properties.pnu, f.properties]));
 
 const dedupe = (list) => {
   const out = [];
@@ -131,7 +122,7 @@ try {
         continue;
       }
       const units = dedupe(e.units.filter(looksLikeUnit));
-      const registered = totalUnitsFromRegister(cache[pnu]);
+      const registered = totalUnits(propsOf.get(pnu), cache[pnu]);
       const total = e.whole ? (registered ?? 1) : Math.max(units.length, registered ?? 1);
       const doc = {
         _id: pnu,
@@ -174,7 +165,7 @@ try {
       if (!target.units.length && e.units.length && !base?.units?.length && base) {
         target.units = dedupe(e.units.filter(looksLikeUnit));
         note(target.pnu, `비어 있던 호 목록을 명부로 채움${via}: ${target.units.length}호 (전에는 ${base.submitted}/${base.total})`);
-        const registered = totalUnitsFromRegister(cache[target.pnu]);
+        const registered = totalUnits(propsOf.get(target.pnu), cache[target.pnu]);
         target.total = Math.max(target.units.length, registered ?? 1);
       }
       // 새 명부에서 늘어난 호

@@ -7,7 +7,7 @@
  * 명부 읽기는 scripts/roster.mjs 가 한다 (성명 열이 있는 꼴과 없는 꼴 모두).
  * C열의 "-" 는 통건물 소유자가 낸 것이라, 그 필지가 여러 세대여도 전 호가 제출한 것으로 본다.
  *
- * 총 호수는 건축물대장 표제부의 호수/세대수/가구수 중 가장 큰 값을 쓴다.
+ * 총 호수는 등기 호수 → 대장 전유부 → 대장 표제부 순으로 고른다 (scripts/units.mjs).
  * 대장에 0 으로만 들어 있는 일반건축물은 총 1호로 본다.
  * 명부에 적힌 호가 대장 값보다 많으면 명부 쪽을 총 호수로 삼는다.
  *
@@ -18,25 +18,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readRoster } from "./roster.mjs";
+import { totalUnits } from "./units.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const XLSX_PATH = resolve(ROOT, process.argv[2] ?? "nonhyun.xlsx");
 const PARCELS_PATH = resolve(ROOT, "data/parcels.json");
 const CACHE_PATH = resolve(ROOT, "data/bldrgst-cache.json");
 const OUT_PATH = resolve(ROOT, "lib/consent.json");
-
-/* ------------------------------ 총 호수 ------------------------------ */
-
-/** 건축물대장 표제부(동별)에서 이 필지의 총 호수를 추정한다. */
-function totalUnitsFromRegister(records) {
-  if (!records?.length) return null;
-  let total = 0;
-  for (const r of records) {
-    const units = Math.max(Number(r.hoCnt) || 0, Number(r.hhldCnt) || 0, Number(r.fmlyCnt) || 0);
-    total += units || 1; // 대장에 호/세대/가구가 0 이면 동 자체를 1호로 본다
-  }
-  return total;
-}
 
 /* ------------------------------ 본체 ------------------------------ */
 
@@ -62,7 +50,7 @@ for (const [jibun, e] of roster) {
   const named = [...new Set(e.units)];
   const wholeBuilding = e.whole;
 
-  const registered = totalUnitsFromRegister(cache[parcel.pnu]);
+  const registered = totalUnits(parcel, cache[parcel.pnu]);
   const total = wholeBuilding
     ? (registered ?? 1)
     : Math.max(named.length, registered ?? 1);

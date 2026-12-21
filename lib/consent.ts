@@ -74,6 +74,16 @@ export function parcelUnits(props: ParcelProps): number {
 }
 
 /**
+ * 명부에 새로 넣는 필지의 총 호수 기본값 (scripts/units.mjs 와 같은 순서).
+ * 표제부 세대수에는 주택만 들어 있어, 근린생활시설이 섞인 다세대는 등기나 전유부로 세야 맞다.
+ */
+export function defaultTotalUnits(props: ParcelProps): number {
+  const r = props.registry;
+  if (r?.collective && r.units && !r.missing) return r.units;
+  return props.building?.collective || parcelUnits(props);
+}
+
+/**
  * 토지소유정보로 보아 한 사람이 건물을 통째로 가진 필지인지 (명부의 통건물 제출과 같은 뜻).
  * 명부에 호를 나눠 적었어도(172-5 등) 낸 사람은 그 한 명이다.
  */

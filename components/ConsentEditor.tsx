@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { consentColor, liveGroups, parcelUnits } from "@/lib/consent";
+import { consentColor, defaultTotalUnits, liveGroups } from "@/lib/consent";
 import type { ConsentInfo, ConsentInput, ParcelProps } from "@/lib/types";
 
 /**
@@ -66,8 +66,8 @@ export default function ConsentEditor({
   onDelete: () => Promise<boolean>;
   onClose: () => void;
 }) {
-  // 새로 넣는 필지의 총 호수는 건축물대장에서 뽑은 값으로 채워둔다
-  const [total, setTotal] = useState(String(consent?.total ?? parcelUnits(parcel)));
+  // 새로 넣는 필지의 총 호수는 등기·건축물대장에서 뽑은 값으로 채워둔다
+  const [total, setTotal] = useState(String(consent?.total ?? defaultTotalUnits(parcel)));
   const [submitted, setSubmitted] = useState(String(consent?.submitted ?? 0));
   const [unitText, setUnitText] = useState((consent?.units ?? []).join(", "));
   const [wholeBuilding, setWholeBuilding] = useState(consent?.wholeBuilding ?? false);
