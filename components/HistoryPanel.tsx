@@ -19,10 +19,12 @@ const ACTION: Record<string, string> = {
   deleteZone: "구역 삭제",
   save: "명부 저장",
   delete: "명부에서 빼기",
+  note: "메모 저장",
+  noteDelete: "메모 지우기",
 };
 
 /** 빼는 쪽은 빨강 — 사고가 나는 쪽이 먼저 눈에 들어와야 한다 */
-const DANGER = new Set(["remove", "clear", "deleteZone", "delete"]);
+const DANGER = new Set(["remove", "clear", "deleteZone", "delete", "noteDelete"]);
 
 /** 지번을 다 보이면 줄이 넘치므로 이만큼만 보이고 나머지는 펼친다 */
 const SHOWN = 12;
@@ -136,7 +138,7 @@ export default function HistoryPanel({
       <div className="flex max-h-[85vh] w-[560px] max-w-[94vw] flex-col rounded-xl border border-slate-700 bg-slate-900 shadow-2xl">
         <div className="flex items-center gap-2 border-b border-slate-800 px-4 py-3">
           <span className="text-sm font-semibold text-slate-100">변경 기록</span>
-          <span className="text-[11px] text-slate-500">최근 200건 · 구역 편입·제외와 명부 수정</span>
+          <span className="text-[11px] text-slate-500">최근 200건 · 구역 편입·제외, 명부 수정, 메모</span>
           <button
             onClick={load}
             className="ml-auto rounded-md border border-slate-700 px-2 py-1 text-[11px] text-slate-300 hover:bg-slate-800"
@@ -234,6 +236,14 @@ export default function HistoryPanel({
                         </div>
                       );
                     })()}
+                  {e.kind === "note" && (
+                    <div className="mt-1 space-y-0.5 whitespace-pre-wrap break-words leading-relaxed">
+                      {typeof e.before === "string" && (
+                        <div className="text-slate-500 line-through decoration-slate-600">{e.before}</div>
+                      )}
+                      {typeof e.after === "string" && <div className="text-slate-300">{e.after}</div>}
+                    </div>
+                  )}
                   {e.action === "setOwners" && (
                     <div className="mt-1 text-slate-400">
                       {String(e.before ?? "없음")} → {String(e.after ?? "없음")}명

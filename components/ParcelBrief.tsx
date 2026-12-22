@@ -2,8 +2,10 @@
 
 import { consentColor, isSharedInto, liveGroups, summarizeZone } from "@/lib/consent";
 import type { ConsentMap } from "@/lib/consent";
-import type { ParcelProps, Zone } from "@/lib/types";
+import type { NoteMap, ParcelProps, Zone } from "@/lib/types";
 import { zoningText } from "@/lib/zoning";
+import NoteCard from "./NoteCard";
+import type { NoteSave } from "./NoteCard";
 import OwnerReason from "./OwnerReason";
 
 /**
@@ -25,12 +27,18 @@ export default function ParcelBrief({
   propsOf,
   zoneOf,
   consent,
+  notes,
+  busy,
+  onSaveNote,
   onClear,
 }: {
   selected: Set<string>;
   propsOf: Map<string, ParcelProps>;
   zoneOf: Map<string, Zone>;
   consent: ConsentMap;
+  notes: NoteMap;
+  busy: boolean;
+  onSaveNote: NoteSave;
   onClear: () => void;
 }) {
   const list = [...selected].map((p) => propsOf.get(p)).filter(Boolean) as ParcelProps[];
@@ -139,6 +147,15 @@ export default function ParcelBrief({
           propsOf={propsOf}
           consent={consent}
           zone={zoneOf.get(only.pnu)}
+        />
+      )}
+      {only && (
+        <NoteCard
+          key={only.pnu}
+          parcel={only}
+          note={notes[only.pnu]}
+          busy={busy}
+          onSave={onSaveNote}
         />
       )}
       {!only && s.total > 0 && (

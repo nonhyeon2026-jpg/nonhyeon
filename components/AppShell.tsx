@@ -22,7 +22,9 @@ import type { ConsentMap } from "@/lib/consent";
 import type {
   ConsentInfo,
   ConsentInput,
+  NoteMap,
   ParcelCollection,
+  ParcelNote,
   ParcelProps,
   Zone,
   ZoneMutation,
@@ -50,6 +52,7 @@ export default function AppShell({
   initialZones,
   boundary,
   consent: initialConsent,
+  notes: initialNotes,
   dataError,
   naverClientId,
   naverKeyParam,
@@ -58,6 +61,8 @@ export default function AppShell({
   boundary: { geometry: { coordinates: number[][][] } };
   /** 서버가 MongoDB 에서 읽어 내려준 참여의향서 명부 */
   consent: ConsentMap;
+  /** 지번 메모 */
+  notes: NoteMap;
   /** DB 조회에 실패했을 때의 안내 (정상이면 null) */
   dataError: string | null;
   naverClientId: string;
@@ -66,6 +71,7 @@ export default function AppShell({
   const [parcels, setParcels] = useState<ParcelCollection>(EMPTY);
   /** 관리자가 명부를 고치면 여기서 바로 갈아끼운다 — 새로고침 없이 지도 색까지 따라간다 */
   const [consent, setConsent] = useState<ConsentMap>(initialConsent);
+  const [notes, setNotes] = useState<NoteMap>(initialNotes);
   const [parcelError, setParcelError] = useState<string | null>(null);
   const [zones, setZones] = useState<Zone[]>(initialZones);
   const [visibleZoneIds, setVisibleZoneIds] = useState<Set<string>>(
@@ -436,6 +442,37 @@ ${sample}${more}`)) return;
     [flash],
   );
 
+  /** 지번 메모를 저장한다. 빈 글이면 지운다. 성공하면 true */
+  const saveNote = useCallback(
+    async (pnu: string, jibun: string, text: string) => {
+      setBusy(true);
+      try {
+        const res = await fetch("/api/notes", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pnu, jibun, text }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? "메모를 저장하지 못했습니다");
+        const note = (data as { note: ParcelNote | null }).note;
+        setNotes((prev) => {
+          const next = { ...prev };
+          if (note) next[pnu] = note;
+          else delete next[pnu];
+          return next;
+        });
+        flash(note ? `논현동 ${jibun} 메모를 저장했습니다.` : `논현동 ${jibun} 메모를 지웠습니다.`);
+        return true;
+      } catch (e) {
+        flash(`⚠️ ${(e as Error).message}`);
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [flash],
+  );
+
   /** 명부에서 지번을 뺀다 (제출 0호로 되돌린다) */
   const removeConsent = useCallback(
     async (pnu: string) => {
@@ -727,6 +764,9 @@ ${sample}${more}`)) return;
                 propsOf={propsOf}
                 zoneOf={zoneOf}
                 consent={consent}
+                notes={notes}
+                busy={busy}
+                onSaveNote={saveNote}
                 onClear={() => setSelected(new Set())}
               />
             </div>
@@ -816,6 +856,8 @@ ${sample}${more}`)) return;
               busy={busy}
               onSaveConsent={saveConsent}
               onRemoveConsent={removeConsent}
+              notes={notes}
+              onSaveNote={saveNote}
             />
           </div>
 

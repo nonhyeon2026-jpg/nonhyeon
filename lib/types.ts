@@ -172,8 +172,8 @@ export type HistoryEntry = {
   user: string;
   ip: string;
   agent: string;
-  kind: "zone" | "consent";
-  /** add·remove·clear·setOwners·createZone·deleteZone · consent 는 save·delete */
+  kind: "zone" | "consent" | "note";
+  /** add·remove·clear·setOwners·createZone·deleteZone · consent 는 save·delete · note 는 note·noteDelete */
   action: string;
   zoneId?: string;
   zoneName?: string;
@@ -230,3 +230,15 @@ export type ConsentInput = {
   sharedPnus?: string[];
   unitGroups?: string[][];
 };
+
+/** 지번 메모. MongoDB nonhyun.notes 컬렉션의 문서 형태다 (lib/noteStore.ts) */
+export type ParcelNote = {
+  pnu: string;
+  jibun: string;
+  text: string;
+  /** 마지막으로 고친 시각 (ISO) */
+  updatedAt: string;
+};
+
+/** pnu → 메모 */
+export type NoteMap = Record<string, ParcelNote>;

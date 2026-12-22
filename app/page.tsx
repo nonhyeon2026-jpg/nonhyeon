@@ -2,9 +2,10 @@ import AdminGate from "@/components/AdminGate";
 import AppShell from "@/components/AppShell";
 import { currentAdmin } from "@/lib/admin";
 import { readConsent } from "@/lib/consentStore";
+import { readNotes } from "@/lib/noteStore";
 import { readBoundary, readZones } from "@/lib/store";
 import type { ConsentMap } from "@/lib/consent";
-import type { Zone } from "@/lib/types";
+import type { NoteMap, Zone } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -35,10 +36,11 @@ export default async function Page() {
    */
   let zones: Zone[] = [];
   let consent: ConsentMap = {};
+  let notes: NoteMap = {};
   let dataError: string | null = null;
 
   try {
-    [zones, consent] = await Promise.all([readZones(), readConsent()]);
+    [zones, consent, notes] = await Promise.all([readZones(), readConsent(), readNotes()]);
   } catch (e) {
     dataError = dbError(e);
     console.error("[page] MongoDB 조회 실패:", e);
@@ -49,6 +51,7 @@ export default async function Page() {
       initialZones={zones}
       boundary={boundary}
       consent={consent}
+      notes={notes}
       dataError={dataError}
       naverClientId={process.env.NEXT_PUBLIC_NAVER_MAP_CLIENT_ID ?? ""}
       naverKeyParam={process.env.NEXT_PUBLIC_NAVER_KEY_PARAM ?? "ncpKeyId"}
