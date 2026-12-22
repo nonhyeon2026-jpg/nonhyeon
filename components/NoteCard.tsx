@@ -54,9 +54,9 @@ export default function NoteCard({
   if (editing) {
     const over = text.length > NOTE_MAX;
     return (
-      <div className="mt-1 rounded border border-sky-500/40 bg-slate-950/80 px-2 py-2 text-[11px]">
+      <div className="mt-1 rounded border border-pink-500/40 bg-slate-950/80 px-2 py-2 text-[11px]">
         <div className="mb-1 flex items-center">
-          <span className="font-semibold text-sky-300">메모</span>
+          <span className="font-semibold text-pink-300">메모</span>
           <span className={`ml-auto text-[10px] ${over ? "text-red-400" : "text-slate-600"}`}>
             {text.length.toLocaleString()}/{NOTE_MAX.toLocaleString()}
           </span>
@@ -71,13 +71,13 @@ export default function NoteCard({
           }}
           rows={4}
           placeholder="이 지번에 남길 메모 (Ctrl+Enter 저장 · Esc 취소)"
-          className="w-full resize-y rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs leading-relaxed text-slate-100 outline-none placeholder:text-slate-600 focus:border-sky-500"
+          className="w-full resize-y rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs leading-relaxed text-slate-100 outline-none placeholder:text-slate-600 focus:border-pink-500"
         />
         <div className="mt-1.5 flex items-center gap-1.5">
           <button
             onClick={() => save(text)}
             disabled={busy || over}
-            className="rounded bg-sky-600 px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-sky-500 disabled:opacity-50"
+            className="rounded bg-pink-600 px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-pink-500 disabled:opacity-50"
           >
             저장
           </button>
@@ -105,21 +105,21 @@ export default function NoteCard({
     return (
       <button
         onClick={open}
-        className="mt-1 text-[10px] text-slate-500 transition hover:text-sky-300"
+        className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-pink-500/60 bg-pink-500/10 py-1.5 text-xs font-medium text-pink-300 transition hover:border-pink-400 hover:bg-pink-500/20 hover:text-pink-200"
       >
-        + 메모
+        <span className="text-sm leading-none">+</span> 메모 남기기
       </button>
     );
   }
 
   return (
-    <div className="mt-1 rounded border border-sky-500/30 bg-sky-500/5 px-1.5 py-1 text-[11px]">
+    <div className="mt-1 rounded border border-pink-500/30 bg-pink-500/5 px-1.5 py-1 text-[11px]">
       <div className="flex items-center gap-1.5">
-        <span className="text-sky-300">메모</span>
+        <span className="text-pink-300">메모</span>
         <span className="text-[10px] text-slate-600">{when(note.updatedAt)}</span>
         <button
           onClick={open}
-          className="ml-auto rounded border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-400 transition hover:border-sky-500 hover:text-sky-300"
+          className="ml-auto rounded border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-400 transition hover:border-pink-500 hover:text-pink-300"
         >
           수정
         </button>

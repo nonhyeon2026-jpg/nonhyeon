@@ -18,6 +18,8 @@ import {
 } from "@/lib/consent";
 import type { ConsentMap } from "@/lib/consent";
 import { isOutside, OUTSIDE_STROKE, BLOCK_OUTSIDE_STROKE } from "./outsideStyle";
+import { NOTE_BADGE_H, NOTE_BADGE_W, NOTE_COLOR, noteBadgeHtml, noteTitle } from "./noteBadge";
+import type { NoteMark } from "./noteBadge";
 import { shiftLng } from "@/lib/geo";
 import type { ParcelCollection, ParcelProps, Zone } from "@/lib/types";
 
@@ -67,6 +69,8 @@ export default function MapView({
   blockRows,
   hideConsent = false,
   owners,
+  notes,
+  onNoteClick,
   basemap,
   flyTo,
   onParcelClick,
@@ -88,6 +92,9 @@ export default function MapView({
   hideConsent?: boolean;
   /** 필지별 추정 소유자 수. null 이면 표시를 그리지 않는다 */
   owners: OwnerMark[] | null;
+  /** 메모가 있는 지번. null 이면 표시를 그리지 않는다 */
+  notes: NoteMark[] | null;
+  onNoteClick: (mark: NoteMark, additive: boolean) => void;
   basemap: Basemap;
   flyTo: [number, number] | null;
   onParcelClick: (props: ParcelProps, additive: boolean) => void;
@@ -113,6 +120,8 @@ export default function MapView({
     () => boundary.geometry.coordinates[0].map(([lng, lat]) => [lat, lng] as LatLngExpression),
     [boundary],
   );
+
+  const noted = useMemo(() => new Set((notes ?? []).map((n) => n.pnu)), [notes]);
 
   const tile = BASEMAPS[basemap];
 
@@ -196,9 +205,13 @@ export default function MapView({
 
         // 구역 밖 제출 — 채움은 제출률 색 그대로, 테두리만 보라 점선으로 가른다
         const outside = paint && isOutside(props.pnu, paint, zoneOf);
-        const styled = outside
+        const outlined = outside
           ? { ...base, color: blocks ? BLOCK_OUTSIDE_STROKE : OUTSIDE_STROKE, weight: 2, opacity: 0.95, dashArray: "4 4" }
           : base;
+        // 메모 표시 중이면 메모 지번은 채움은 두고 테두리만 분홍 실선으로 굵게
+        const styled = noted.has(props.pnu)
+          ? { ...outlined, color: NOTE_COLOR, weight: 3, opacity: 1, dashArray: undefined }
+          : outlined;
 
         return (
           <Polygon
@@ -297,6 +310,28 @@ export default function MapView({
           />
         );
       })}
+
+      {notes?.map((m) => (
+        <Marker
+          key={`note-${m.pnu}`}
+          position={[m.anchor[0], shiftLng(m.anchor[1])]}
+          zIndexOffset={1000}
+          icon={divIcon({
+            html: noteBadgeHtml(),
+            className: "",
+            iconSize: [NOTE_BADGE_W, NOTE_BADGE_H],
+            // 소유자 숫자와 겹치지 않게 필지 한가운데보다 위에 앉힌다
+            iconAnchor: [NOTE_BADGE_W / 2, NOTE_BADGE_H + 10],
+          })}
+          title={noteTitle(m)}
+          eventHandlers={{
+            click: (e) => {
+              const ev = e.originalEvent as MouseEvent;
+              onNoteClick(m, ev.shiftKey || ev.ctrlKey || ev.metaKey);
+            },
+          }}
+        />
+      ))}
 
       <FlyTo target={flyTo} />
     </MapContainer>

@@ -11,6 +11,8 @@ import ParcelPanel from "./ParcelPanel";
 import SelectionSummary from "./SelectionSummary";
 import OwnerLegend from "./OwnerLegend";
 import OutsideConsentList from "./OutsideConsentList";
+import NoteList from "./NoteList";
+import type { NoteMark } from "./noteBadge";
 import type { OwnerMark } from "./ownerBadge";
 import { blockConsent, computeBlocks, parcelAnchor } from "@/lib/blocks";
 import BlockLegend from "./BlockLegend";
@@ -94,6 +96,8 @@ export default function AppShell({
   }, []);
   /** 구역 밖 제출 목록 카드. 지도 점선 테두리는 이것과 상관없이 늘 그린다 */
   const [showOutside, setShowOutside] = useState(false);
+  /** 메모가 있는 지번을 지도에 표시하고 목록 카드를 띄운다 */
+  const [showNotes, setShowNotes] = useState(false);
   const [activeZoneId, setActiveZoneId] = useState(initialZones[0]?.id ?? "");
   /**
    * 지도에 얹는 숫자 표시. 블록별(면적 동의율)과 소유자(지번별 추정 소유자 수)는 둘 다
@@ -254,6 +258,17 @@ export default function AppShell({
     return marks;
   }, [showOwners, anchorOf, zones, visibleZoneIds, propsOf, consent]);
 
+  /** 메모가 있는 지번마다 지도 꼬리표 자리 */
+  const noteMarks = useMemo<NoteMark[] | null>(() => {
+    if (!showNotes) return null;
+    const marks: NoteMark[] = [];
+    for (const n of Object.values(notes)) {
+      const anchor = anchorOf(n.pnu);
+      if (anchor) marks.push({ pnu: n.pnu, jibun: n.jibun, text: n.text, anchor });
+    }
+    return marks;
+  }, [showNotes, notes, anchorOf]);
+
   const handleParcelClick = useCallback((props: ParcelProps, additive: boolean) => {
     setSelected((prev) => {
       const next = additive ? new Set(prev) : new Set<string>();
@@ -288,6 +303,15 @@ export default function AppShell({
       );
     },
     [flash],
+  );
+
+  /** 지도의 메모 꼬리표를 누르면 그 지번을 고른다 — 카드에 메모가 펼쳐진다 */
+  const handleNoteClick = useCallback(
+    (mark: NoteMark, additive: boolean) => {
+      const props = propsOf.get(mark.pnu);
+      if (props) handleParcelClick(props, additive);
+    },
+    [propsOf, handleParcelClick],
   );
 
   /** 블록 표시를 누르면 그 블록 필지를 골라 오른쪽 카드에서 숫자를 보게 한다 */
@@ -609,6 +633,19 @@ ${sample}${more}`)) return;
             구역 밖{outside.docs.length > 0 && ` ${outside.people}`}
           </button>
 
+          <button
+            onClick={() => setShowNotes((v) => !v)}
+            aria-pressed={showNotes}
+            title="메모가 있는 지번을 지도에 분홍으로 표시하고 목록을 띄웁니다"
+            className={`rounded-lg px-3 py-1.5 text-xs transition ${
+              showNotes
+                ? "bg-pink-600 text-white"
+                : "border border-slate-700 text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            메모{Object.keys(notes).length > 0 && ` ${Object.keys(notes).length}`}
+          </button>
+
           {adminMode && (
             <button
               onClick={() => setHistoryOpen(true)}
@@ -685,6 +722,8 @@ ${sample}${more}`)) return;
               blockRows={blockRows}
               hideConsent={hideConsent}
               owners={ownerMarks}
+              notes={noteMarks}
+              onNoteClick={handleNoteClick}
               showCadastral={showCadastral}
               flyTo={flyTo}
               onParcelClick={handleParcelClick}
@@ -707,6 +746,8 @@ ${sample}${more}`)) return;
               blockRows={blockRows}
               hideConsent={hideConsent}
               owners={ownerMarks}
+              notes={noteMarks}
+              onNoteClick={handleNoteClick}
               basemap={basemap}
               flyTo={flyTo}
               onParcelClick={handleParcelClick}
@@ -727,6 +768,7 @@ ${sample}${more}`)) return;
             {showOutside && (
               <OutsideConsentList outside={outside} propsOf={propsOf} onFocus={focusParcel} compact />
             )}
+            {showNotes && <NoteList notes={notes} propsOf={propsOf} onFocus={focusParcel} compact />}
             {showBlocks && <BlockLegend
                 rows={blockRows}
                 onToggle={toggleBlockRow}
@@ -817,6 +859,7 @@ ${sample}${more}`)) return;
             {showOutside && (
               <OutsideConsentList outside={outside} propsOf={propsOf} onFocus={focusParcel} />
             )}
+            {showNotes && <NoteList notes={notes} propsOf={propsOf} onFocus={focusParcel} />}
             {showBlocks && <BlockLegend
                 rows={blockRows}
                 onToggle={toggleBlockRow}

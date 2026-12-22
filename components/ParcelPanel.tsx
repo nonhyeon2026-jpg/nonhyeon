@@ -371,7 +371,7 @@ export default function ParcelPanel({
                   />
                   <span className="font-medium text-slate-200">논현동 {p.jibun}</span>
                   {notes[p.pnu] && (
-                    <span title={notes[p.pnu].text} className="text-[10px] text-sky-300">
+                    <span title={notes[p.pnu].text} className="text-[10px] text-pink-300">
                       메모
                     </span>
                   )}

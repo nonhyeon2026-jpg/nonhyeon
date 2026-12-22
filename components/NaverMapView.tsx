@@ -11,6 +11,8 @@ import {
 } from "@/lib/consent";
 import type { ConsentMap } from "@/lib/consent";
 import { isOutside, OUTSIDE_STROKE, BLOCK_OUTSIDE_STROKE } from "./outsideStyle";
+import { NOTE_BADGE_H, NOTE_BADGE_W, NOTE_COLOR, noteBadgeHtml, noteTitle } from "./noteBadge";
+import type { NoteMark } from "./noteBadge";
 import type { BlockConsent } from "@/lib/blocks";
 import { ringsIntersect, shiftLng } from "@/lib/geo";
 import { blockBadgeH, blockBadgeHtml, BLOCK_BADGE_W, isLowBlock, LOW_BLOCK_FILL_OPACITY, LOW_BLOCK_STROKE, LOW_BLOCK_WEIGHT } from "./blockBadge";
@@ -104,6 +106,8 @@ export default function NaverMapView({
   blockRows,
   hideConsent = false,
   owners,
+  notes,
+  onNoteClick,
   showCadastral,
   flyTo,
   onParcelClick,
@@ -129,6 +133,9 @@ export default function NaverMapView({
   hideConsent?: boolean;
   /** 필지별 추정 소유자 수. null 이면 표시를 그리지 않는다 */
   owners: OwnerMark[] | null;
+  /** 메모가 있는 지번. null 이면 표시를 그리지 않는다 */
+  notes: NoteMark[] | null;
+  onNoteClick: (mark: NoteMark, additive: boolean) => void;
   showCadastral: boolean;
   flyTo: [number, number] | null;
   onParcelClick: (props: ParcelProps, additive: boolean) => void;
@@ -164,6 +171,10 @@ export default function NaverMapView({
   const blockOutlinesRef = useRef<any[]>([]);
   const ownerClickRef = useRef(onOwnerClick);
   ownerClickRef.current = onOwnerClick;
+  const noteClickRef = useRef(onNoteClick);
+  noteClickRef.current = onNoteClick;
+  const noteMarkersRef = useRef<any[]>([]);
+  const noted = useMemo(() => new Set((notes ?? []).map((n) => n.pnu)), [notes]);
   /** pnu → 소유자 수 표시. 화면에 들어올 때만 지도에 붙인다 */
   const ownerMarkersRef = useRef<Map<string, { marker: any; mark: OwnerMark }>>(new Map());
   /** 배율이 낮아 소유자 수 표시를 감춘 상태 */
@@ -385,7 +396,7 @@ export default function NaverMapView({
       const inVisibleZone = zone ? visibleZoneIds.has(zone.id) : false;
 
       if (!inView(pnu)) continue;
-      if (inVisibleZone || selected.has(pnu) || consentMap[pnu]) primary.push(f);
+      if (inVisibleZone || selected.has(pnu) || consentMap[pnu] || noted.has(pnu)) primary.push(f);
       else unzoned.push(f);
     }
 
@@ -473,6 +484,11 @@ export default function NaverMapView({
         };
       }
 
+      if (noted.has(pnu)) {
+        // 메모 표시 중 — 채움은 두고 테두리만 분홍 실선으로 굵게
+        style = { ...style, strokeColor: NOTE_COLOR, strokeWeight: 3, strokeOpacity: 1, strokeStyle: "solid" };
+      }
+
       if (isSelected) {
         // 선택한 필지는 제출률·구역 색과 무관하게 항상 녹색 + 검은 테두리로 표시한다.
         // 어떤 색 위에서도 "지금 고른 필지" 가 한눈에 들어와야 한다.
@@ -506,6 +522,7 @@ export default function NaverMapView({
     selected,
     consentMap,
     hideConsent,
+    noted,
     mutedParcels,
     polygonFor,
     boxes,
@@ -604,6 +621,37 @@ export default function NaverMapView({
       else if (!show && marker.getMap()) marker.setMap(null);
     }
   }, [ready, owners, viewTick]);
+
+  /*
+   * 메모 꼬리표. 메모는 많아야 수십 개라 화면 판정 없이 전부 올린다.
+   * 소유자 숫자(필지 한가운데)와 겹치지 않게 조금 위에 앉힌다.
+   */
+  useEffect(() => {
+    if (!ready) return;
+    const naver = window.naver;
+    for (const m of noteMarkersRef.current) m.setMap(null);
+    noteMarkersRef.current = (notes ?? []).map((mark) => {
+      const marker = new naver.maps.Marker({
+        map: mapRef.current,
+        position: new naver.maps.LatLng(mark.anchor[0], shiftLng(mark.anchor[1])),
+        title: noteTitle(mark),
+        zIndex: 160000,
+        icon: {
+          content: noteBadgeHtml(),
+          anchor: new naver.maps.Point(NOTE_BADGE_W / 2, NOTE_BADGE_H + 10),
+        },
+      });
+      naver.maps.Event.addListener(marker, "click", (e: any) => {
+        const ev = e?.domEvent as MouseEvent | undefined;
+        noteClickRef.current(mark, Boolean(ev?.shiftKey || ev?.ctrlKey || ev?.metaKey));
+      });
+      return marker;
+    });
+    return () => {
+      for (const m of noteMarkersRef.current) m.setMap(null);
+      noteMarkersRef.current = [];
+    };
+  }, [ready, notes]);
 
   /* 컴포넌트가 사라질 때 정리 */
   useEffect(
