@@ -26,13 +26,13 @@ export default function NoteModal({
       onKeyDown={(e) => e.key === "Escape" && onClose()}
       className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
     >
-      <div className="w-full max-w-md rounded-xl border border-pink-500/50 bg-slate-900 p-4 shadow-2xl">
+      <div className="w-full max-w-md rounded-xl border border-amber-400 bg-yellow-200 p-4 shadow-2xl">
         <div className="mb-2 flex items-center">
-          <h2 className="text-sm font-semibold text-slate-100">논현동 {parcel.jibun} 메모</h2>
+          <h2 className="text-sm font-semibold text-slate-900">논현동 {parcel.jibun} 메모</h2>
           <button
             onClick={onClose}
             aria-label="닫기"
-            className="ml-auto h-7 w-7 rounded text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            className="ml-auto h-7 w-7 rounded text-stone-700 transition hover:bg-yellow-300 hover:text-black"
           >
             ✕
           </button>

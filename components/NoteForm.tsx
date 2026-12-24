@@ -64,9 +64,9 @@ export default function NoteForm({
         rows={rows}
         aria-label={`논현동 ${jibun} 메모`}
         placeholder="이 지번에 남길 메모 (Ctrl+Enter 저장 · Esc 취소)"
-        className="w-full resize-y rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs leading-relaxed text-slate-100 outline-none placeholder:text-slate-600 focus:border-pink-500"
+        className="w-full resize-y rounded border border-amber-400 bg-yellow-50 px-2 py-1 text-xs leading-relaxed text-slate-900 outline-none placeholder:text-stone-500 focus:border-amber-700"
       />
-      <div className={`text-right text-[10px] ${text.length > NOTE_MAX ? "text-red-400" : "text-slate-500"}`}>
+      <div className={`text-right text-[10px] ${text.length > NOTE_MAX ? "font-semibold text-red-700" : "text-stone-600"}`}>
         {text.length.toLocaleString()}/{NOTE_MAX.toLocaleString()}
       </div>
       <div className="mt-1 flex flex-wrap gap-1" role="group" aria-label="메모 태그">
@@ -76,9 +76,9 @@ export default function NoteForm({
             onClick={() => setTag(t.key)}
             aria-pressed={tag === t.key}
             className={`rounded-full border px-2 py-0.5 text-[10px] transition ${
-              tag === t.key ? "font-medium text-white" : "text-slate-400 hover:text-slate-200"
+              tag === t.key ? "font-medium text-white" : "text-stone-700 hover:text-black"
             }`}
-            style={{ borderColor: t.color, background: tag === t.key ? t.color : "transparent" }}
+            style={{ borderColor: t.color, background: tag === t.key ? t.color : "#fefce8" }}
           >
             {t.label}
           </button>
@@ -88,13 +88,13 @@ export default function NoteForm({
         <button
           onClick={() => save(text)}
           disabled={blocked}
-          className="rounded bg-pink-600 px-2.5 py-1 font-medium text-white transition hover:bg-pink-500 disabled:opacity-50"
+          className="rounded bg-amber-800 px-2.5 py-1 font-medium text-white transition hover:bg-amber-700 disabled:opacity-50"
         >
           {busy ? "저장 중…" : "저장"}
         </button>
         <button
           onClick={onCancel}
-          className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 transition hover:bg-slate-800"
+          className="rounded border border-amber-500 px-2.5 py-1 text-stone-800 transition hover:bg-yellow-300"
         >
           취소
         </button>
@@ -102,7 +102,7 @@ export default function NoteForm({
           <button
             onClick={() => window.confirm(`논현동 ${jibun} 메모를 지울까요?`) && save("")}
             disabled={busy}
-            className="ml-auto text-slate-500 transition hover:text-red-400 disabled:opacity-50"
+            className="ml-auto text-stone-600 transition hover:text-red-700 disabled:opacity-50"
           >
             지우기
           </button>

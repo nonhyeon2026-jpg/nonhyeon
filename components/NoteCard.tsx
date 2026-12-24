@@ -33,19 +33,19 @@ export default function NoteCard({
 
   const tag = noteTagOf(note.tag);
   return (
-    <div className="mt-1 flex items-center gap-1.5 rounded border border-pink-500/30 bg-pink-500/5 px-1.5 py-1 text-[11px]">
+    <div className="mt-1 flex items-center gap-1.5 rounded border border-amber-400 bg-yellow-200 px-1.5 py-1 text-[11px]">
       <span
         className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium text-white"
         style={{ background: tag.color }}
       >
         {tag.label}
       </span>
-      <span title={note.text} className="min-w-0 flex-1 truncate text-slate-300">
+      <span title={note.text} className="min-w-0 flex-1 truncate text-slate-900">
         {note.text.replace(/\s+/g, " ")}
       </span>
       <button
         onClick={() => onOpen(parcel)}
-        className="shrink-0 rounded border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-400 transition hover:border-pink-500 hover:text-pink-300"
+        className="shrink-0 rounded border border-amber-500 px-1.5 py-0.5 text-[10px] text-stone-800 transition hover:bg-yellow-300"
       >
         수정
       </button>

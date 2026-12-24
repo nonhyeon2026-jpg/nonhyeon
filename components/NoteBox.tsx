@@ -26,7 +26,7 @@ export default function NoteBox({
     <div
       role="group"
       aria-label={`논현동 ${note.jibun} 메모`}
-      className="rounded-lg border-2 bg-slate-900 px-2.5 pb-2 pt-1.5 text-left font-sans text-slate-100 shadow-2xl"
+      className="rounded-lg border-2 bg-yellow-200 px-2.5 pb-2 pt-1.5 text-left font-sans text-slate-900 shadow-2xl"
       style={{ borderColor: tag.color }}
     >
       <div className="mb-1 flex items-center gap-1.5">
@@ -41,7 +41,7 @@ export default function NoteBox({
         <button
           onClick={onClose}
           aria-label="메모 닫기"
-          className="-mr-1 ml-auto h-6 w-6 shrink-0 rounded text-sm leading-none text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+          className="-mr-1 ml-auto h-6 w-6 shrink-0 rounded text-sm leading-none text-stone-700 transition hover:bg-yellow-300 hover:text-black"
         >
           ✕
         </button>
@@ -59,14 +59,14 @@ export default function NoteBox({
         />
       ) : (
         <>
-          <p className="thin-scroll max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-200">
+          <p className="thin-scroll max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-900">
             {note.text}
           </p>
-          <div className="mt-1.5 flex items-center text-[10px] text-slate-500">
+          <div className="mt-1.5 flex items-center text-[10px] text-stone-600">
             {new Date(note.updatedAt).toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" })}
             <button
               onClick={() => onEditingChange(true)}
-              className="ml-auto rounded border border-slate-700 px-2 py-0.5 text-slate-300 transition hover:border-pink-500 hover:text-pink-300"
+              className="ml-auto rounded border border-amber-500 px-2 py-0.5 text-stone-800 transition hover:bg-yellow-300"
             >
               수정
             </button>
