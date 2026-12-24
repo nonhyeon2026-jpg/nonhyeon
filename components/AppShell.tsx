@@ -11,8 +11,13 @@ import ParcelPanel from "./ParcelPanel";
 import SelectionSummary from "./SelectionSummary";
 import OwnerLegend from "./OwnerLegend";
 import OutsideConsentList from "./OutsideConsentList";
+import NoteBox from "./NoteBox";
 import NoteList from "./NoteList";
+import NoteModal from "./NoteModal";
+import type { NoteOverlay } from "./noteOverlay";
 import type { NoteMark } from "./noteBadge";
+import { noteTagOf } from "@/lib/noteTags";
+import type { NoteTag } from "@/lib/noteTags";
 import type { OwnerMark } from "./ownerBadge";
 import { blockConsent, computeBlocks, parcelAnchor } from "@/lib/blocks";
 import BlockLegend from "./BlockLegend";
@@ -98,6 +103,15 @@ export default function AppShell({
   const [showOutside, setShowOutside] = useState(false);
   /** 메모가 있는 지번을 지도에 표시하고 목록 카드를 띄운다 */
   const [showNotes, setShowNotes] = useState(false);
+  /** 메모 목록에서 접어 지도에서도 감춘 태그 */
+  const [hiddenTags, setHiddenTags] = useState<Set<NoteTag>>(() => new Set());
+  const toggleTag = useCallback((tag: NoteTag) => {
+    setHiddenTags((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(tag)) next.add(tag);
+      return next;
+    });
+  }, []);
   const [activeZoneId, setActiveZoneId] = useState(initialZones[0]?.id ?? "");
   /**
    * 지도에 얹는 숫자 표시. 블록별(면적 동의율)과 소유자(지번별 추정 소유자 수)는 둘 다
@@ -258,16 +272,39 @@ export default function AppShell({
     return marks;
   }, [showOwners, anchorOf, zones, visibleZoneIds, propsOf, consent]);
 
-  /** 메모가 있는 지번마다 지도 꼬리표 자리 */
+  /** 새 메모를 적는 필지 (모달) */
+  const [noteDraft, setNoteDraft] = useState<ParcelProps | null>(null);
+  /** 지도 꼬리표 아래에 펼친 메모 */
+  const [noteBox, setNoteBox] = useState<{ pnu: string; editing: boolean } | null>(null);
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
+  const picked = selected.size === 1 ? [...selected][0] : null;
+
+  // 메모가 있는 지번 하나를 고르면 상자를 편다. 닫은 뒤 같은 지번을 다시 눌러도 선택은 새로 만들어져 다시 펴진다
+  useEffect(() => {
+    const pnu = selected.size === 1 ? [...selected][0] : null;
+    setNoteBox((prev) =>
+      !pnu || !notesRef.current[pnu] ? null : prev?.pnu === pnu && prev.editing ? prev : { pnu, editing: false },
+    );
+  }, [selected]);
+
+  /** 카드에서 메모를 연다. 있으면 지도 위에서 고치고, 없으면 모달로 새로 적는다 */
+  const openNote = useCallback((parcel: ParcelProps) => {
+    if (notesRef.current[parcel.pnu]) setNoteBox({ pnu: parcel.pnu, editing: true });
+    else setNoteDraft(parcel);
+  }, []);
+
+  /** 메모가 있는 지번마다 지도 꼬리표 자리. 메모 표시를 꺼도 고른 지번 것은 보인다 */
   const noteMarks = useMemo<NoteMark[] | null>(() => {
-    if (!showNotes) return null;
     const marks: NoteMark[] = [];
     for (const n of Object.values(notes)) {
+      const focused = n.pnu === picked || n.pnu === noteBox?.pnu;
+      if (!focused && (!showNotes || hiddenTags.has(noteTagOf(n.tag).key))) continue;
       const anchor = anchorOf(n.pnu);
-      if (anchor) marks.push({ pnu: n.pnu, jibun: n.jibun, text: n.text, anchor });
+      if (anchor) marks.push({ pnu: n.pnu, jibun: n.jibun, text: n.text, tag: n.tag, anchor });
     }
-    return marks;
-  }, [showNotes, notes, anchorOf]);
+    return marks.length ? marks : null;
+  }, [showNotes, notes, hiddenTags, anchorOf, picked, noteBox?.pnu]);
 
   const handleParcelClick = useCallback((props: ParcelProps, additive: boolean) => {
     setSelected((prev) => {
@@ -466,15 +503,15 @@ ${sample}${more}`)) return;
     [flash],
   );
 
-  /** 지번 메모를 저장한다. 빈 글이면 지운다. 성공하면 true */
+  /** 지번 메모를 저장한다. 빈 글이면 지운다. tag 가 null 이면 서버가 자동 분류한다. 성공하면 true */
   const saveNote = useCallback(
-    async (pnu: string, jibun: string, text: string) => {
+    async (pnu: string, jibun: string, text: string, tag: NoteTag | null) => {
       setBusy(true);
       try {
         const res = await fetch("/api/notes", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pnu, jibun, text }),
+          body: JSON.stringify({ pnu, jibun, text, tag }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? "메모를 저장하지 못했습니다");
@@ -485,7 +522,13 @@ ${sample}${more}`)) return;
           else delete next[pnu];
           return next;
         });
-        flash(note ? `논현동 ${jibun} 메모를 저장했습니다.` : `논현동 ${jibun} 메모를 지웠습니다.`);
+        flash(
+          !note
+            ? `논현동 ${jibun} 메모를 지웠습니다.`
+            : note.tagBy === "failed"
+              ? `논현동 ${jibun} 메모는 저장했지만 자동 분류를 못 해 "기타" 로 두었습니다.`
+              : `논현동 ${jibun} 메모를 "${noteTagOf(note.tag).label}" 로 저장했습니다.`,
+        );
         return true;
       } catch (e) {
         flash(`⚠️ ${(e as Error).message}`);
@@ -539,6 +582,27 @@ ${sample}${more}`)) return;
     },
     [handleParcelClick],
   );
+
+  const boxNote = noteBox && !drawing ? notes[noteBox.pnu] : undefined;
+  const boxAnchor = boxNote && anchorOf(boxNote.pnu);
+  const noteOverlay: NoteOverlay | null =
+    noteBox && boxNote && boxAnchor
+      ? {
+          ...noteBox,
+          anchor: boxAnchor,
+          node: (
+            <NoteBox
+              key={noteBox.pnu}
+              note={boxNote}
+              editing={noteBox.editing}
+              busy={busy}
+              onEditingChange={(editing) => setNoteBox({ pnu: noteBox.pnu, editing })}
+              onSave={saveNote}
+              onClose={() => setNoteBox(null)}
+            />
+          ),
+        }
+      : null;
 
   return (
     <div className={photoMode ? "app-viewport photo-active relative overflow-hidden" : "app-viewport relative overflow-hidden"}>
@@ -636,7 +700,7 @@ ${sample}${more}`)) return;
           <button
             onClick={() => setShowNotes((v) => !v)}
             aria-pressed={showNotes}
-            title="메모가 있는 지번을 지도에 분홍으로 표시하고 목록을 띄웁니다"
+            title="메모가 있는 지번을 지도에 태그 색으로 표시하고 목록을 띄웁니다"
             className={`rounded-lg px-3 py-1.5 text-xs transition ${
               showNotes
                 ? "bg-pink-600 text-white"
@@ -724,6 +788,7 @@ ${sample}${more}`)) return;
               owners={ownerMarks}
               notes={noteMarks}
               onNoteClick={handleNoteClick}
+              noteBox={noteOverlay}
               showCadastral={showCadastral}
               flyTo={flyTo}
               onParcelClick={handleParcelClick}
@@ -748,6 +813,7 @@ ${sample}${more}`)) return;
               owners={ownerMarks}
               notes={noteMarks}
               onNoteClick={handleNoteClick}
+              noteBox={noteOverlay}
               basemap={basemap}
               flyTo={flyTo}
               onParcelClick={handleParcelClick}
@@ -760,6 +826,7 @@ ${sample}${more}`)) return;
           {/* 좁은 화면용 요약 열. 왼쪽 위는 확대·축소와 마법 선택 버튼이 쓰므로 오른쪽 위에 둔다.
               오른쪽 패널이 뜨는 넓은 화면에서는 같은 내용이 겹치므로 숨긴다 */}
           <div
+            data-note-avoid="top"
             className={`pointer-events-none absolute right-3 top-3 z-[1000] flex max-w-[62vw] flex-col gap-1.5 md:hidden ${
               drawing ? "hidden" : ""
             }`}
@@ -768,7 +835,7 @@ ${sample}${more}`)) return;
             {showOutside && (
               <OutsideConsentList outside={outside} propsOf={propsOf} onFocus={focusParcel} compact />
             )}
-            {showNotes && <NoteList notes={notes} propsOf={propsOf} onFocus={focusParcel} compact />}
+            {showNotes && <NoteList notes={notes} hiddenTags={hiddenTags} onToggleTag={toggleTag} propsOf={propsOf} onFocus={focusParcel} compact />}
             {showBlocks && <BlockLegend
                 rows={blockRows}
                 onToggle={toggleBlockRow}
@@ -800,15 +867,14 @@ ${sample}${more}`)) return;
               drawing ? "hidden" : ""
             }`}
           >
-            <div className="md:hidden">
+            <div className="md:hidden" data-note-avoid="bottom">
               <ParcelBrief
                 selected={selected}
                 propsOf={propsOf}
                 zoneOf={zoneOf}
                 consent={consent}
                 notes={notes}
-                busy={busy}
-                onSaveNote={saveNote}
+                onOpenNote={openNote}
                 onClear={() => setSelected(new Set())}
               />
             </div>
@@ -836,7 +902,10 @@ ${sample}${more}`)) return;
 
           {/* 지도 오른쪽 플로팅 열 — 제출률 요약 / 지번 검색 / 선택 필지.
               좁은 화면에서는 지도를 다 덮어버려 숨기고 아래 간략 정보로 대신한다 */}
-          <div className="pointer-events-none absolute bottom-4 right-4 top-4 z-[1000] hidden w-[280px] flex-col gap-2 md:flex">
+          <div
+            data-note-avoid="right"
+            className="pointer-events-none absolute bottom-4 right-4 top-4 z-[1000] hidden w-[280px] flex-col gap-2 md:flex"
+          >
             {dataError && (
               <div className="pointer-events-auto shrink-0 rounded-xl border border-red-500/40 bg-slate-900/90 px-3 py-2.5 text-xs leading-snug text-red-300 backdrop-blur">
                 {dataError}
@@ -859,7 +928,7 @@ ${sample}${more}`)) return;
             {showOutside && (
               <OutsideConsentList outside={outside} propsOf={propsOf} onFocus={focusParcel} />
             )}
-            {showNotes && <NoteList notes={notes} propsOf={propsOf} onFocus={focusParcel} />}
+            {showNotes && <NoteList notes={notes} hiddenTags={hiddenTags} onToggleTag={toggleTag} propsOf={propsOf} onFocus={focusParcel} />}
             {showBlocks && <BlockLegend
                 rows={blockRows}
                 onToggle={toggleBlockRow}
@@ -900,12 +969,25 @@ ${sample}${more}`)) return;
               onSaveConsent={saveConsent}
               onRemoveConsent={removeConsent}
               notes={notes}
-              onSaveNote={saveNote}
+              onOpenNote={openNote}
             />
           </div>
 
         </main>
       </div>
+
+      {noteDraft && (
+        <NoteModal
+          parcel={noteDraft}
+          busy={busy}
+          onSave={saveNote}
+          onClose={() => setNoteDraft(null)}
+          onSaved={() => {
+            setNoteBox({ pnu: noteDraft.pnu, editing: false });
+            setNoteDraft(null);
+          }}
+        />
+      )}
 
       {historyOpen && adminMode && (
         <HistoryPanel

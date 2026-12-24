@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { noteTagOf } from "@/lib/noteTags";
 import type { HistoryEntry, ParcelProps } from "@/lib/types";
 
 /**
@@ -238,7 +239,13 @@ export default function HistoryPanel({
                     })()}
                   {e.kind === "note" && (
                     <div className="mt-1 space-y-0.5 whitespace-pre-wrap break-words leading-relaxed">
-                      {typeof e.before === "string" && (
+                      {(e.tagBefore || e.tagAfter) && (
+                        <div className="text-slate-400">
+                          태그 {e.tagBefore ? noteTagOf(e.tagBefore).label : "없음"} →{" "}
+                          {e.tagAfter ? noteTagOf(e.tagAfter).label : "없음"}
+                        </div>
+                      )}
+                      {typeof e.before === "string" && e.before !== e.after && (
                         <div className="text-slate-500 line-through decoration-slate-600">{e.before}</div>
                       )}
                       {typeof e.after === "string" && <div className="text-slate-300">{e.after}</div>}

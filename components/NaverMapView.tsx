@@ -11,8 +11,10 @@ import {
 } from "@/lib/consent";
 import type { ConsentMap } from "@/lib/consent";
 import { isOutside, OUTSIDE_STROKE, BLOCK_OUTSIDE_STROKE } from "./outsideStyle";
-import { NOTE_BADGE_H, NOTE_BADGE_W, NOTE_COLOR, noteBadgeHtml, noteTitle } from "./noteBadge";
+import { NOTE_BADGE_H, NOTE_BADGE_W, noteBadgeHtml, noteStrokes, noteTitle } from "./noteBadge";
 import type { NoteMark } from "./noteBadge";
+import { createNoteHost, noteBoxShift } from "./noteOverlay";
+import type { NoteOverlay } from "./noteOverlay";
 import type { BlockConsent } from "@/lib/blocks";
 import { ringsIntersect, shiftLng } from "@/lib/geo";
 import { blockBadgeH, blockBadgeHtml, BLOCK_BADGE_W, isLowBlock, LOW_BLOCK_FILL_OPACITY, LOW_BLOCK_STROKE, LOW_BLOCK_WEIGHT } from "./blockBadge";
@@ -108,6 +110,7 @@ export default function NaverMapView({
   owners,
   notes,
   onNoteClick,
+  noteBox,
   showCadastral,
   flyTo,
   onParcelClick,
@@ -136,6 +139,8 @@ export default function NaverMapView({
   /** 메모가 있는 지번. null 이면 표시를 그리지 않는다 */
   notes: NoteMark[] | null;
   onNoteClick: (mark: NoteMark, additive: boolean) => void;
+  /** 꼬리표 아래에 펼친 메모 상자 */
+  noteBox: NoteOverlay | null;
   showCadastral: boolean;
   flyTo: [number, number] | null;
   onParcelClick: (props: ParcelProps, additive: boolean) => void;
@@ -174,7 +179,8 @@ export default function NaverMapView({
   const noteClickRef = useRef(onNoteClick);
   noteClickRef.current = onNoteClick;
   const noteMarkersRef = useRef<any[]>([]);
-  const noted = useMemo(() => new Set((notes ?? []).map((n) => n.pnu)), [notes]);
+  const [noteHost] = useState(createNoteHost);
+  const noted = useMemo(() => noteStrokes(notes), [notes]);
   /** pnu → 소유자 수 표시. 화면에 들어올 때만 지도에 붙인다 */
   const ownerMarkersRef = useRef<Map<string, { marker: any; mark: OwnerMark }>>(new Map());
   /** 배율이 낮아 소유자 수 표시를 감춘 상태 */
@@ -484,9 +490,10 @@ export default function NaverMapView({
         };
       }
 
-      if (noted.has(pnu)) {
-        // 메모 표시 중 — 채움은 두고 테두리만 분홍 실선으로 굵게
-        style = { ...style, strokeColor: NOTE_COLOR, strokeWeight: 3, strokeOpacity: 1, strokeStyle: "solid" };
+      const noteStroke = noted.get(pnu);
+      if (noteStroke) {
+        // 메모 표시 중 — 채움은 두고 테두리만 태그 색 실선으로 굵게
+        style = { ...style, strokeColor: noteStroke, strokeWeight: 3, strokeOpacity: 1, strokeStyle: "solid" };
       }
 
       if (isSelected) {
@@ -637,7 +644,7 @@ export default function NaverMapView({
         title: noteTitle(mark),
         zIndex: 160000,
         icon: {
-          content: noteBadgeHtml(),
+          content: noteBadgeHtml(mark),
           anchor: new naver.maps.Point(NOTE_BADGE_W / 2, NOTE_BADGE_H + 10),
         },
       });
@@ -652,6 +659,37 @@ export default function NaverMapView({
       noteMarkersRef.current = [];
     };
   }, [ready, notes]);
+
+  /* 메모 상자 자리. 내용은 noteHost.inner 에 포털로 그린다 */
+  const boxLat = noteBox?.anchor[0];
+  const boxLng = noteBox?.anchor[1];
+  useEffect(() => {
+    if (!ready || boxLat === undefined || boxLng === undefined) return;
+    const naver = window.naver;
+    const marker = new naver.maps.Marker({
+      map: mapRef.current,
+      position: new naver.maps.LatLng(boxLat, shiftLng(boxLng)),
+      zIndex: 170000,
+      icon: { content: noteHost.outer, anchor: new naver.maps.Point(0, 0) },
+    });
+    return () => marker.setMap(null);
+  }, [ready, noteHost, boxLat, boxLng]);
+
+  /* 상자가 화면이나 카드에 가리면 그만큼 지도를 옮긴다. 이동 중에 열렸으면 다 간 뒤에 본다 */
+  useEffect(() => {
+    if (!ready || !noteBox) return;
+    const t = setTimeout(
+      () => {
+        if (!containerRef.current) return;
+        const [x, y] = noteBoxShift(noteHost, containerRef.current);
+        if (x || y) mapRef.current.panBy(new window.naver.maps.Point(x, y));
+      },
+      flyTo ? 900 : 50,
+    );
+    return () => clearTimeout(t);
+    // flyTo 는 상자를 연 순간의 값만 본다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, noteHost, noteBox?.pnu, noteBox?.editing]);
 
   /* 컴포넌트가 사라질 때 정리 */
   useEffect(
@@ -1029,6 +1067,7 @@ export default function NaverMapView({
     <div className="relative h-full w-full">
       <div ref={containerRef} className="h-full w-full" />
 
+      {noteBox && createPortal(noteBox.node, noteHost.inner)}
       {locateSlot &&
         createPortal(
           <button

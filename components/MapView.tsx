@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { MapContainer, Marker, Polygon, TileLayer, Tooltip, useMap } from "react-leaflet";
 import { divIcon } from "leaflet";
 import type { LatLngExpression } from "leaflet";
@@ -18,8 +19,10 @@ import {
 } from "@/lib/consent";
 import type { ConsentMap } from "@/lib/consent";
 import { isOutside, OUTSIDE_STROKE, BLOCK_OUTSIDE_STROKE } from "./outsideStyle";
-import { NOTE_BADGE_H, NOTE_BADGE_W, NOTE_COLOR, noteBadgeHtml, noteTitle } from "./noteBadge";
+import { NOTE_BADGE_H, NOTE_BADGE_W, noteBadgeHtml, noteStrokes, noteTitle } from "./noteBadge";
 import type { NoteMark } from "./noteBadge";
+import { createNoteHost, noteBoxShift } from "./noteOverlay";
+import type { NoteOverlay } from "./noteOverlay";
 import { shiftLng } from "@/lib/geo";
 import type { ParcelCollection, ParcelProps, Zone } from "@/lib/types";
 
@@ -53,8 +56,45 @@ type PreparedParcel = {
 
 function FlyTo({ target }: { target: [number, number] | null }) {
   const map = useMap();
-  if (target) map.flyTo(target, Math.max(map.getZoom(), 18), { duration: 0.7 });
+  // 그릴 때마다 부르면 메모 상자를 여닫을 때도 되돌아가므로 자리가 바뀔 때만 간다
+  useEffect(() => {
+    if (target) map.flyTo(target, Math.max(map.getZoom(), 18), { duration: 0.7 });
+  }, [map, target]);
   return null;
+}
+
+/** 메모 꼬리표 아래의 내용 상자 */
+function NoteOverlayMarker({ box, flying }: { box: NoteOverlay; flying: boolean }) {
+  const map = useMap();
+  const [host] = useState(createNoteHost);
+  const icon = useMemo(
+    () => divIcon({ html: host.outer, className: "", iconSize: [0, 0], iconAnchor: [0, 0] }),
+    [host],
+  );
+  useEffect(() => {
+    const t = setTimeout(
+      () => {
+        const [x, y] = noteBoxShift(host, map.getContainer());
+        if (x || y) map.panBy([x, y]);
+      },
+      flying ? 900 : 50,
+    );
+    return () => clearTimeout(t);
+    // flying 은 상자를 연 순간의 값만 본다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, host, box.pnu, box.editing]);
+  return (
+    <>
+      <Marker
+        position={[box.anchor[0], shiftLng(box.anchor[1])]}
+        icon={icon}
+        interactive={false}
+        keyboard={false}
+        zIndexOffset={100000}
+      />
+      {createPortal(box.node, host.inner)}
+    </>
+  );
 }
 
 export default function MapView({
@@ -71,6 +111,7 @@ export default function MapView({
   owners,
   notes,
   onNoteClick,
+  noteBox,
   basemap,
   flyTo,
   onParcelClick,
@@ -95,6 +136,8 @@ export default function MapView({
   /** 메모가 있는 지번. null 이면 표시를 그리지 않는다 */
   notes: NoteMark[] | null;
   onNoteClick: (mark: NoteMark, additive: boolean) => void;
+  /** 꼬리표 아래에 펼친 메모 상자 */
+  noteBox: NoteOverlay | null;
   basemap: Basemap;
   flyTo: [number, number] | null;
   onParcelClick: (props: ParcelProps, additive: boolean) => void;
@@ -121,7 +164,7 @@ export default function MapView({
     [boundary],
   );
 
-  const noted = useMemo(() => new Set((notes ?? []).map((n) => n.pnu)), [notes]);
+  const noted = useMemo(() => noteStrokes(notes), [notes]);
 
   const tile = BASEMAPS[basemap];
 
@@ -208,9 +251,10 @@ export default function MapView({
         const outlined = outside
           ? { ...base, color: blocks ? BLOCK_OUTSIDE_STROKE : OUTSIDE_STROKE, weight: 2, opacity: 0.95, dashArray: "4 4" }
           : base;
-        // 메모 표시 중이면 메모 지번은 채움은 두고 테두리만 분홍 실선으로 굵게
-        const styled = noted.has(props.pnu)
-          ? { ...outlined, color: NOTE_COLOR, weight: 3, opacity: 1, dashArray: undefined }
+        // 메모 표시 중이면 메모 지번은 채움은 두고 테두리만 태그 색 실선으로 굵게
+        const noteStroke = noted.get(props.pnu);
+        const styled = noteStroke
+          ? { ...outlined, color: noteStroke, weight: 3, opacity: 1, dashArray: undefined }
           : outlined;
 
         return (
@@ -317,7 +361,7 @@ export default function MapView({
           position={[m.anchor[0], shiftLng(m.anchor[1])]}
           zIndexOffset={1000}
           icon={divIcon({
-            html: noteBadgeHtml(),
+            html: noteBadgeHtml(m),
             className: "",
             iconSize: [NOTE_BADGE_W, NOTE_BADGE_H],
             // 소유자 숫자와 겹치지 않게 필지 한가운데보다 위에 앉힌다
@@ -332,6 +376,8 @@ export default function MapView({
           }}
         />
       ))}
+
+      {noteBox && <NoteOverlayMarker box={noteBox} flying={!!flyTo} />}
 
       <FlyTo target={flyTo} />
     </MapContainer>

@@ -1,3 +1,5 @@
+import type { NoteTag } from "./noteTags";
+
 export type BuildingInfo = {
   /** 이 필지 위 건물 동 수 */
   count: number;
@@ -184,6 +186,9 @@ export type HistoryEntry = {
   jibun?: string;
   before?: unknown;
   after?: unknown;
+  /** 메모 태그가 바뀌었을 때만 */
+  tagBefore?: NoteTag | null;
+  tagAfter?: NoteTag | null;
 };
 
 /** 지번별 참여의향서 제출 현황. MongoDB nonhyun.consent 컬렉션의 문서 형태다 */
@@ -231,11 +236,17 @@ export type ConsentInput = {
   unitGroups?: string[][];
 };
 
+export type NoteTagBy = "ai" | "user" | "failed";
+
 /** 지번 메모. MongoDB nonhyun.notes 컬렉션의 문서 형태다 (lib/noteStore.ts) */
 export type ParcelNote = {
   pnu: string;
   jibun: string;
   text: string;
+  /** 분류 태그. 없으면 기타로 본다 */
+  tag?: NoteTag;
+  /** ai: laya 자동 분류 · user: 사람이 고름 · failed: 자동 분류를 못 해 기타로 둠 */
+  tagBy?: NoteTagBy;
   /** 마지막으로 고친 시각 (ISO) */
   updatedAt: string;
 };

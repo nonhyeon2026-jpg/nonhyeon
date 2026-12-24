@@ -4,11 +4,12 @@ import { useCallback, useMemo, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import ConsentEditor from "./ConsentEditor";
 import NoteCard from "./NoteCard";
-import type { NoteSave } from "./NoteCard";
+import type { NoteOpen } from "./NoteCard";
 import OwnerReason from "./OwnerReason";
 import { consentColor, isSharedInto, liveGroups, summarizeZone } from "@/lib/consent";
 import type { ConsentMap } from "@/lib/consent";
 import type { ConsentInput, NoteMap, ParcelCollection, ParcelProps, Zone } from "@/lib/types";
+import { noteTagOf } from "@/lib/noteTags";
 import { zoningText } from "@/lib/zoning";
 
 /** 관리자가 명부를 고칠 때 쓰는 저장·삭제 함수. 성공하면 true */
@@ -291,7 +292,7 @@ export default function ParcelPanel({
   onSaveConsent,
   onRemoveConsent,
   notes,
-  onSaveNote,
+  onOpenNote,
 }: {
   parcels: ParcelCollection;
   consent: ConsentMap;
@@ -305,7 +306,7 @@ export default function ParcelPanel({
   onSaveConsent: ConsentSave;
   onRemoveConsent: ConsentRemove;
   notes: NoteMap;
-  onSaveNote: NoteSave;
+  onOpenNote: NoteOpen;
 }) {
   const [query, setQuery] = useState("");
 
@@ -371,8 +372,12 @@ export default function ParcelPanel({
                   />
                   <span className="font-medium text-slate-200">논현동 {p.jibun}</span>
                   {notes[p.pnu] && (
-                    <span title={notes[p.pnu].text} className="text-[10px] text-pink-300">
-                      메모
+                    <span
+                      title={notes[p.pnu].text}
+                      className="shrink-0 rounded-full px-1.5 text-[10px] text-white"
+                      style={{ background: noteTagOf(notes[p.pnu].tag).color }}
+                    >
+                      {noteTagOf(notes[p.pnu].tag).short}
                     </span>
                   )}
                   <span className="ml-auto truncate text-slate-500">
@@ -522,8 +527,7 @@ export default function ParcelPanel({
                     key={p.pnu}
                     parcel={p}
                     note={notes[p.pnu]}
-                    busy={busy}
-                    onSave={onSaveNote}
+                    onOpen={onOpenNote}
                   />
                   <div className="mt-1 text-[10px] text-slate-600">PNU {p.pnu}</div>
                 </li>
