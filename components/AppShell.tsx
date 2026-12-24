@@ -583,6 +583,9 @@ ${sample}${more}`)) return;
     [handleParcelClick],
   );
 
+  /** 메모를 보거나 적는 동안은 제출률 카드를 치운다 — 메모 목록과 함께 쌓이면 지번 검색 아래 필지 정보가 밀려난다 */
+  const hideRatio = showNotes || !!noteDraft || !!noteBox?.editing;
+
   const boxNote = noteBox && !drawing ? notes[noteBox.pnu] : undefined;
   const boxAnchor = boxNote && anchorOf(boxNote.pnu);
   const noteOverlay: NoteOverlay | null =
@@ -843,22 +846,26 @@ ${sample}${more}`)) return;
                 onHideConsentChange={setHideParcelConsent}
                 compact
               />}
-            <ConsentSummary
-              zones={zones}
-              consent={consent}
-              visibleZoneIds={visibleZoneIds}
-              propsOf={propsOf}
-              adminMode={adminMode}
-              busy={busy}
-              compact
-              onSetOwners={setZoneOwners}
-            />
-            <SelectionSummary
-              selected={selected}
-              propsOf={propsOf}
-              consent={consent}
-              compact
-            />
+            {!hideRatio && (
+              <>
+                <ConsentSummary
+                  zones={zones}
+                  consent={consent}
+                  visibleZoneIds={visibleZoneIds}
+                  propsOf={propsOf}
+                  adminMode={adminMode}
+                  busy={busy}
+                  compact
+                  onSetOwners={setZoneOwners}
+                />
+                <SelectionSummary
+                  selected={selected}
+                  propsOf={propsOf}
+                  consent={consent}
+                  compact
+                />
+              </>
+            )}
           </div>
 
           {/* 영역을 찍는 동안은 비운다 — 아래 가운데는 영역 조작줄 자리다 */}
@@ -936,7 +943,7 @@ ${sample}${more}`)) return;
                 onHideConsentChange={setHideParcelConsent}
               />}
 
-            {selected.size === 0 && (
+            {!hideRatio && selected.size === 0 && (
               <ConsentSummary
                 zones={zones}
                 consent={consent}
@@ -950,11 +957,13 @@ ${sample}${more}`)) return;
               />
             )}
 
-            <SelectionSummary
-              selected={selected}
-              propsOf={propsOf}
-              consent={consent}
-            />
+            {!hideRatio && (
+              <SelectionSummary
+                selected={selected}
+                propsOf={propsOf}
+                consent={consent}
+              />
+            )}
 
             <ParcelPanel
               parcels={parcels}
